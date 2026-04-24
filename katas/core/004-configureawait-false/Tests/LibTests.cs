@@ -13,6 +13,12 @@ public class LibTests
         Assert.Equal("hi", s);
     }
 
+    // The "source" runs on the threadpool (like a real HTTP call). Its completion
+    // posts back to whoever awaits it — that's the await where ConfigureAwait(false)
+    // decides whether we return to the captured sync context.
+    private static Func<Task<string>> ThreadPoolSource(string result) =>
+        () => Task.Run(() => result);
+
     [Fact]
     public void Library_with_ConfigureAwait_false_does_not_deadlock_under_single_thread_ctx()
     {
@@ -20,8 +26,7 @@ public class LibTests
 
         ctx.RunOnThread(() =>
         {
-            Func<Task<string>> src = async () => { await Task.Yield(); return "  ok  "; };
-            var result = HttpLib.GetAndTrimAsync(src).GetAwaiter().GetResult();
+            var result = HttpLib.GetAndTrimAsync(ThreadPoolSource("  ok  ")).GetAwaiter().GetResult();
             Assert.Equal("ok", result);
         }, timeoutMs: 2000);
     }
@@ -33,8 +38,7 @@ public class LibTests
 
         Assert.Throws<TimeoutException>(() => ctx.RunOnThread(() =>
         {
-            Func<Task<string>> src = async () => { await Task.Yield(); return "  ok  "; };
-            _ = HttpLib.GetAndTrim_Broken(src).GetAwaiter().GetResult();
+            _ = HttpLib.GetAndTrim_Broken(ThreadPoolSource("  ok  ")).GetAwaiter().GetResult();
         }, timeoutMs: 500));
     }
 }

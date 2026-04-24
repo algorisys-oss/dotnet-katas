@@ -3,7 +3,13 @@ using Dapper;
 
 namespace Solution;
 
-public sealed record DashboardRow(int CustomerId, string Name, int OrderCount, decimal Revenue);
+public sealed class DashboardRow
+{
+    public int CustomerId { get; set; }
+    public string Name { get; set; } = "";
+    public int OrderCount { get; set; }
+    public decimal Revenue { get; set; }
+}
 
 public interface IReportQueries
 {
@@ -26,9 +32,11 @@ public sealed class ReportQueries : IReportQueries
 
     public async Task<IReadOnlyList<DashboardRow>> GetDashboardAsync(int tenantId, decimal minRevenue)
     {
+        // Dapper sends decimal as TEXT against SQLite, which breaks `REAL > TEXT` comparison.
+        // Convert at the boundary — SQL Server / PG accept either; SQLite requires REAL.
         var rows = await _conn.QueryAsync<DashboardRow>(
             Query,
-            new { TenantId = tenantId, MinRevenue = minRevenue });
+            new { TenantId = tenantId, MinRevenue = (double)minRevenue });
         return rows.ToList();
     }
 }
@@ -41,5 +49,5 @@ public static class Schema
             Id INTEGER PRIMARY KEY,
             TenantId INTEGER NOT NULL,
             CustomerId INTEGER NOT NULL REFERENCES Customers(Id),
-            Total NUMERIC NOT NULL);";
+            Total REAL NOT NULL);";
 }

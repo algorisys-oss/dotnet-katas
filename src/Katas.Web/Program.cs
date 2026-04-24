@@ -8,8 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-var katasRoot = builder.Configuration["Katas:Root"]
-    ?? Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "..", "katas"));
+var katasRoot = builder.Configuration["Katas:Root"];
+if (string.IsNullOrWhiteSpace(katasRoot))
+    katasRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "..", "katas"));
 
 builder.Services.AddSingleton<FrontmatterParser>();
 builder.Services.AddSingleton<MarkdownRenderer>();

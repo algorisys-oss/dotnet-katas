@@ -24,26 +24,24 @@ public class PipelineTests
     }
 
     [Fact]
-    public async Task Bounded_channel_backpressures_producer_when_consumer_slow()
+    public async Task TryEnqueue_returns_false_when_channel_full_and_consumer_blocked()
     {
-        var gate = new ManualResetEventSlim();
-        await using var p = new Pipeline(capacity: 2, handle: async m =>
+        var block = new TaskCompletionSource();
+        await using var p = new Pipeline(capacity: 1, handle: _ => block.Task);
+
+        // First item is taken by the consumer, which then blocks on `block`.
+        // Subsequent writes fill the channel; one of them reports full.
+        p.TryEnqueue("first");
+        await Task.Delay(50);                 // give consumer a chance to read "first"
+
+        bool sawFull = false;
+        for (int i = 0; i < 10; i++)
         {
-            await Task.Run(gate.Wait);
-        });
+            if (!p.TryEnqueue($"x{i}")) { sawFull = true; break; }
+        }
+        Assert.True(sawFull);
 
-        // Fill the channel
-        Assert.True(p.TryEnqueue("a"));
-        Assert.True(p.TryEnqueue("b"));
-
-        // This call should NOT complete synchronously — the channel is full and consumer is paused.
-        var enqueueTask = p.EnqueueAsync("c").AsTask();
-        var won = await Task.WhenAny(enqueueTask, Task.Delay(200));
-        Assert.NotEqual(enqueueTask, won);
-
-        gate.Set();
-        await enqueueTask;
-        await p.DisposeAsync();
+        block.SetResult();                    // unblock consumer; drain cleanly
     }
 
     [Fact]

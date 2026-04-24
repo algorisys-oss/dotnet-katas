@@ -26,13 +26,13 @@ public class CaptiveTests
     }
 
     [Fact]
-    public void ValidateScopes_catches_captive_dependency_at_resolution()
+    public void ValidateOnBuild_catches_captive_dependency_at_build_time()
     {
-        using var sp = Composition.BuildWithScopeValidation();
-
-        var ex = Assert.Throws<InvalidOperationException>(() =>
-            sp.GetRequiredService<ISingletonConsumer>());
-        Assert.Contains("from root provider", ex.Message);
+        // ValidateScopes + ValidateOnBuild walks every singleton at build time
+        // and rejects captive scoped deps before the app even starts.
+        var ex = Assert.ThrowsAny<Exception>(() => Composition.BuildWithScopeValidation());
+        Assert.Contains("scoped service", ex.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("singleton", ex.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -33,7 +33,12 @@ public static class Pipeline
     public static IReadOnlyList<PipelineIssue> Validate(IReadOnlyList<Middleware> order)
     {
         var issues = new List<PipelineIssue>();
-        int Ix(Middleware m) => order.IndexOf(m);
+        int Ix(Middleware m)
+        {
+            for (int i = 0; i < order.Count; i++)
+                if (order[i] == m) return i;
+            return -1;
+        }
 
         var exIdx = Ix(Middleware.ExceptionHandler);
         if (exIdx > 0)

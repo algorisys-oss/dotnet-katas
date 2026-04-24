@@ -41,9 +41,12 @@ public sealed class Pipeline : IAsyncDisposable
         catch (OperationCanceledException) { /* graceful shutdown */ }
     }
 
+    private int _disposed;
+
     public async ValueTask DisposeAsync()
     {
-        _channel.Writer.Complete();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        _channel.Writer.TryComplete();
         try { await _worker; } catch { /* swallow */ }
         _cts.Dispose();
     }

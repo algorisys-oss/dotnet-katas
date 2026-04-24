@@ -1,0 +1,111 @@
+@page "/catalog"
+@using Microsoft.AspNetCore.WebUtilities
+@using Katas.Core.Models
+@using Katas.Core.Services
+@inject IKataCatalog KataCatalog
+@inject NavigationManager Nav
+
+<PageTitle>Catalog – dotnet-katas</PageTitle>
+
+<h1>Catalog</h1>
+
+<form class="filters" method="get">
+    <label>
+        Topic
+        <select name="topic" @bind="_topic" @bind:after="Apply">
+            <option value="">any</option>
+            @foreach (var t in Enum.GetValues<Topic>())
+            {
+                <option value="@t.ToSlug()">@t.DisplayName()</option>
+            }
+        </select>
+    </label>
+
+    <label>
+        Difficulty
+        <select name="difficulty" @bind="_difficulty" @bind:after="Apply">
+            <option value="">any</option>
+            <option value="junior">junior</option>
+            <option value="mid">mid</option>
+            <option value="senior">senior</option>
+        </select>
+    </label>
+
+    <label>
+        Company
+        <select name="company" @bind="_company" @bind:after="Apply">
+            <option value="">any</option>
+            @foreach (var c in KataCatalog.AllCompanies())
+            {
+                <option value="@c">@c</option>
+            }
+        </select>
+    </label>
+
+    <label>
+        Search
+        <input name="q" placeholder="title / tag / id" @bind="_search" @bind:event="onchange" @bind:after="Apply" />
+    </label>
+
+    <button type="button" class="btn" @onclick="Clear">Reset</button>
+</form>
+
+<div class="catalog-summary">
+    <strong>@_results.Count</strong> kata(s) match
+</div>
+
+<div class="kata-grid">
+    @foreach (var kata in _results)
+    {
+        <KataCard Kata="kata" />
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "topic")]       public string? QTopic { get; set; }
+    [SupplyParameterFromQuery(Name = "difficulty")]  public string? QDifficulty { get; set; }
+    [SupplyParameterFromQuery(Name = "company")]     public string? QCompany { get; set; }
+    [SupplyParameterFromQuery(Name = "q")]           public string? QSearch { get; set; }
+
+    private string _topic = "";
+    private string _difficulty = "";
+    private string _company = "";
+    private string _search = "";
+    private IReadOnlyList<Kata> _results = Array.Empty<Kata>();
+
+    protected override void OnParametersSet()
+    {
+        _topic = QTopic ?? "";
+        _difficulty = QDifficulty ?? "";
+        _company = QCompany ?? "";
+        _search = QSearch ?? "";
+        Recompute();
+    }
+
+    private void Recompute()
+    {
+        Topic? topic = TopicExtensions.TryParseSlug(_topic, out var t) ? t : null;
+        Difficulty? diff = Enum.TryParse<Difficulty>(_difficulty, true, out var d) ? d : null;
+        _results = KataCatalog.Query(new KataFilter(
+            Topic: topic,
+            Difficulty: diff,
+            Company: string.IsNullOrWhiteSpace(_company) ? null : _company,
+            Search: string.IsNullOrWhiteSpace(_search) ? null : _search));
+    }
+
+    private void Apply()
+    {
+        var q = new Dictionary<string, string?>();
+        if (!string.IsNullOrEmpty(_topic)) q["topic"] = _topic;
+        if (!string.IsNullOrEmpty(_difficulty)) q["difficulty"] = _difficulty;
+        if (!string.IsNullOrEmpty(_company)) q["company"] = _company;
+        if (!string.IsNullOrEmpty(_search)) q["q"] = _search;
+        Nav.NavigateTo(QueryHelpers.AddQueryString("/catalog", q));
+    }
+
+    private void Clear()
+    {
+        _topic = _difficulty = _company = _search = "";
+        Nav.NavigateTo("/catalog");
+    }
+}

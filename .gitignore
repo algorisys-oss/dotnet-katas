@@ -1,0 +1,12 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+*.DotSettings.user
+TestResults/
+coverage.*
+*.trx
+*.log
+.idea/

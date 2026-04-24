@@ -1,0 +1,20 @@
+@page "/companies"
+@using Katas.Core.Models
+@using Katas.Core.Services
+@inject IKataCatalog Catalog
+
+<PageTitle>Companies – dotnet-katas</PageTitle>
+
+<h1>Companies</h1>
+<p class="lede">Katas reported from real interview loops. Click a company to filter.</p>
+
+<ul class="company-list">
+    @foreach (var c in Catalog.AllCompanies())
+    {
+        var count = Catalog.Query(new KataFilter(Company: c)).Count;
+        <li>
+            <a href="/catalog?company=@Uri.EscapeDataString(c)">@c</a>
+            <span class="count">@count</span>
+        </li>
+    }
+</ul>

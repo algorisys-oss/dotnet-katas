@@ -1,0 +1,60 @@
+@using Katas.Core.Models
+@using Katas.Core.Abstractions
+@inject IKataRunner Runner
+
+<div class="run-panel">
+    <div class="run-panel-head">
+        <button class="btn primary" @onclick="Run" disabled="@(_running || Kata.TestsProjectPath is null)">
+            @if (_running) { <span>Running…</span> } else { <span>Run tests</span> }
+        </button>
+        <button class="btn" @onclick="Cancel" disabled="@(!_running)">Stop</button>
+        @if (Kata.TestsProjectPath is null)
+        {
+            <span class="warn">No Tests/ project found for this kata.</span>
+        }
+        else
+        {
+            <span class="mono">@Path.GetRelativePath(Environment.CurrentDirectory, Kata.TestsProjectPath)</span>
+        }
+    </div>
+
+    @if (_lines.Count > 0)
+    {
+        <pre class="run-output">@string.Join("\n", _lines)</pre>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Kata Kata { get; set; } = default!;
+
+    private readonly List<string> _lines = new();
+    private bool _running;
+    private CancellationTokenSource? _cts;
+
+    private async Task Run()
+    {
+        if (Kata.TestsProjectPath is null) return;
+        _lines.Clear();
+        _running = true;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            await foreach (var line in Runner.StreamAsync(Kata, _cts.Token))
+            {
+                _lines.Add(line);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { _lines.Add("[runner] cancelled"); }
+        catch (Exception ex) { _lines.Add($"[runner] ERROR: {ex.Message}"); }
+        finally
+        {
+            _running = false;
+            _cts?.Dispose();
+            _cts = null;
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel() => _cts?.Cancel();
+}

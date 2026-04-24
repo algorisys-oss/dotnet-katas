@@ -1,0 +1,66 @@
+@page "/kata/{*slug}"
+@rendermode InteractiveServer
+@using Katas.Core.Models
+@using Katas.Core.Services
+@inject IKataCatalog Catalog
+@inject MarkdownRenderer Markdown
+@inject NavigationManager Nav
+
+@if (_kata is null)
+{
+    <PageTitle>Not found – dotnet-katas</PageTitle>
+    <h1>Kata not found</h1>
+    <p>No kata matches <code>@Slug</code>. <a href="/catalog">Back to catalog</a>.</p>
+}
+else
+{
+    <PageTitle>@_kata.Title – dotnet-katas</PageTitle>
+
+    <div class="kata-head">
+        <div class="kata-head-meta">
+            <span class="topic">@_kata.Topic.DisplayName()</span>
+            <DifficultyBadge Difficulty="_kata.Difficulty" />
+            @if (_kata.EstimatedMinutes > 0)
+            {
+                <span class="time">@_kata.EstimatedMinutes min</span>
+            }
+        </div>
+        <h1>@_kata.Title</h1>
+        @if (_kata.Companies.Count > 0)
+        {
+            <div class="companies">
+                Reported at:
+                @foreach (var c in _kata.Companies)
+                {
+                    <span class="chip">@c</span>
+                }
+            </div>
+        }
+        @if (_kata.Tags.Count > 0)
+        {
+            <div class="kata-tags">
+                @foreach (var t in _kata.Tags)
+                {
+                    <a class="tag" href="/catalog?q=@t">@t</a>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="kata-body">
+        @((MarkupString)Markdown.ToHtml(_kata.MarkdownBody))
+    </div>
+
+    <RunPanel Kata="_kata" />
+}
+
+@code {
+    [Parameter] public string? Slug { get; set; }
+
+    private Kata? _kata;
+
+    protected override void OnParametersSet()
+    {
+        _kata = string.IsNullOrWhiteSpace(Slug) ? null : Catalog.GetById(Slug);
+    }
+}

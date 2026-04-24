@@ -1,0 +1,50 @@
+@page "/"
+@using Katas.Core.Services
+@using Katas.Core.Models
+@inject IKataCatalog Catalog
+
+<PageTitle>dotnet-katas</PageTitle>
+
+<section class="hero">
+    <h1>dotnet-katas</h1>
+    <p class="lede">
+        .NET katas built from real interview questions asked at top product and service companies
+        across India and abroad. Every kata ships with a reference solution, a walkthrough of what
+        the CLR actually does, and the tradeoffs an interviewer will probe.
+    </p>
+
+    <div class="stats">
+        <div><strong>@Catalog.All.Count</strong> katas</div>
+        <div><strong>@Catalog.AllCompanies().Count</strong> companies</div>
+        <div><strong>@Catalog.AllTags().Count</strong> tags</div>
+    </div>
+
+    <div class="cta">
+        <a class="btn primary" href="/catalog">Browse catalog</a>
+        <a class="btn" href="/about">What is this?</a>
+    </div>
+</section>
+
+<section class="topic-grid">
+    @foreach (var topic in Enum.GetValues<Topic>())
+    {
+        var count = Catalog.Query(new KataFilter(Topic: topic)).Count;
+        <a class="topic-card" href="/catalog?topic=@topic.ToSlug()">
+            <h3>@topic.DisplayName()</h3>
+            <p class="count">@count katas</p>
+        </a>
+    }
+</section>
+
+@if (Catalog.All.Count > 0)
+{
+    <section>
+        <h2>Latest katas</h2>
+        <div class="kata-grid">
+            @foreach (var kata in Catalog.All.Take(6))
+            {
+                <KataCard Kata="kata" />
+            }
+        </div>
+    </section>
+}

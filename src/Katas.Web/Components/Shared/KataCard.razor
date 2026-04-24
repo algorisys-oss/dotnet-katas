@@ -1,0 +1,34 @@
+@using Katas.Core.Models
+
+<a class="kata-card" href="@Url">
+    <div class="kata-card-head">
+        <span class="topic">@Kata.Topic.DisplayName()</span>
+        <DifficultyBadge Difficulty="Kata.Difficulty" />
+    </div>
+    <div class="kata-title">@Kata.Title</div>
+    <div class="kata-meta">
+        @if (Kata.Companies.Count > 0)
+        {
+            <span class="companies">@string.Join(" · ", Kata.Companies)</span>
+        }
+        @if (Kata.EstimatedMinutes > 0)
+        {
+            <span class="time">@Kata.EstimatedMinutes min</span>
+        }
+    </div>
+    @if (Kata.Tags.Count > 0)
+    {
+        <div class="kata-tags">
+            @foreach (var tag in Kata.Tags)
+            {
+                <span class="tag">@tag</span>
+            }
+        </div>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public Kata Kata { get; set; } = default!;
+
+    private string Url => $"/kata/{Kata.Id}";
+}

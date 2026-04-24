@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Katas.Runner</RootNamespace>
+    <AssemblyName>Katas.Runner</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Katas.Core\Katas.Core.csproj" />
+  </ItemGroup>
+
+</Project>

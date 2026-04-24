@@ -1,0 +1,17 @@
+@using Microsoft.AspNetCore.Components.Routing
+
+<div class="brand">
+    <a href="/">dotnet-katas</a>
+    <div class="tagline">interview questions, solved</div>
+</div>
+
+<nav>
+    <NavLink href="/" Match="NavLinkMatch.All">Home</NavLink>
+    <NavLink href="/catalog">Catalog</NavLink>
+    <NavLink href="/catalog?topic=core">Core</NavLink>
+    <NavLink href="/catalog?topic=web-api">Web + API</NavLink>
+    <NavLink href="/catalog?topic=data">Data</NavLink>
+    <NavLink href="/catalog?topic=patterns-dsa-perf">Patterns / DSA / Perf</NavLink>
+    <NavLink href="/companies">Companies</NavLink>
+    <NavLink href="/about">About</NavLink>
+</nav>

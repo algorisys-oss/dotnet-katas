@@ -1,0 +1,15 @@
+/* Prism minimal dark theme — embedded, no CDN */
+code[class*="language-"], pre[class*="language-"] {
+    color: #d4d4d4;
+    background: #1d242d;
+    text-shadow: none;
+}
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: #6a9955; }
+.token.punctuation { color: #d4d4d4; }
+.token.property, .token.tag, .token.constant, .token.symbol, .token.deleted { color: #b5cea8; }
+.token.boolean, .token.number { color: #b5cea8; }
+.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: #ce9178; }
+.token.operator, .token.entity, .token.url, .language-css .token.string, .style .token.string { color: #d4d4d4; }
+.token.atrule, .token.attr-value, .token.keyword { color: #569cd6; }
+.token.function, .token.class-name { color: #4ec9b0; }
+.token.regex, .token.important, .token.variable { color: #d16969; }

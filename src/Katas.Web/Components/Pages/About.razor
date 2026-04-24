@@ -1,0 +1,36 @@
+@page "/about"
+
+<PageTitle>About – dotnet-katas</PageTitle>
+
+<h1>About</h1>
+
+<p>
+    <strong>dotnet-katas</strong> is a growing library of .NET interview questions from top
+    product and service companies (Microsoft, Amazon, Razorpay, Flipkart, Swiggy, Zomato, Paytm,
+    Infosys, TCS, and others — India and abroad).
+</p>
+
+<h2>What each kata contains</h2>
+<ul>
+    <li><strong>Problem</strong> — framed the way an interviewer actually asks it.</li>
+    <li><strong>Clarifying questions</strong> — what a strong candidate asks before writing code.</li>
+    <li><strong>Solution</strong> — idiomatic C#, runnable as a real project.</li>
+    <li><strong>Walkthrough</strong> — what the compiler / CLR / framework actually does.</li>
+    <li><strong>Tradeoffs &amp; alternatives</strong> — not "one right answer" but "why this wins here".</li>
+    <li><strong>Follow-up questions &amp; common mistakes</strong> — the loop in the live interview.</li>
+</ul>
+
+<h2>How the site works</h2>
+<p>
+    The site is an ASP.NET Core Blazor Server app. Content lives as markdown in
+    <code>katas/&lt;topic&gt;/&lt;NNN-slug&gt;/README.md</code> with YAML frontmatter; each kata also
+    ships a <code>Solution/</code> and <code>Tests/</code> .NET project. Clicking <em>Run tests</em>
+    spawns <code>dotnet test</code> in the kata's <code>Tests/</code> folder and streams output
+    back to the browser.
+</p>
+
+<h2>Contributing</h2>
+<p>
+    See <code>CLAUDE.md</code> at the repo root for the authoring guide and voice. Short version:
+    concrete over abstract, show the runtime, no hype words.
+</p>

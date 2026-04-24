@@ -1,0 +1,7 @@
+@using Katas.Core.Models
+
+<span class="badge difficulty @Difficulty.ToString().ToLowerInvariant()">@Difficulty</span>
+
+@code {
+    [Parameter, EditorRequired] public Difficulty Difficulty { get; set; }
+}

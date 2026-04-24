@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>Katas.Web</RootNamespace>
+    <AssemblyName>Katas.Web</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Katas.Core\Katas.Core.csproj" />
+    <ProjectReference Include="..\Katas.Runner\Katas.Runner.csproj" />
+  </ItemGroup>
+
+</Project>

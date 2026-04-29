@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Show .NET info
+        run: dotnet --info
+
+      - name: Restore site solution
+        run: dotnet restore
+
+      - name: Build site solution
+        run: dotnet build --configuration Release --no-restore -warnaserror
+
+      - name: Test site solution
+        run: dotnet test --configuration Release --no-build --verbosity normal --logger "console;verbosity=normal"
+
+      - name: Test all kata projects
+        shell: bash
+        run: |
+          set -e
+          failed=0
+          shopt -s nullglob
+          for tests in katas/*/*/Tests; do
+            slug="${tests%/Tests}"
+            echo "::group::${slug}"
+            if ! dotnet test "$tests" --configuration Release --verbosity normal --logger "console;verbosity=normal"; then
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          if [ "$failed" != 0 ]; then
+            echo "::error::One or more kata test projects failed"
+            exit 1
+          fi

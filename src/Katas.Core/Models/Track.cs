@@ -123,9 +123,10 @@ public static class Tracks
             k.Difficulty == Difficulty.Senior,
 
         Track.Architect =>
-            k.Difficulty == Difficulty.Senior
-            && (k.Topic == Topic.Data
-                || HasAnyTag(k, "distributed", "multi-tenant", "architecture", "scalability")),
+            k.Topic == Topic.Architecture
+            || (k.Difficulty == Difficulty.Senior
+                && (k.Topic == Topic.Data
+                    || HasAnyTag(k, "distributed", "multi-tenant", "architecture", "scalability"))),
 
         _ => false
     };

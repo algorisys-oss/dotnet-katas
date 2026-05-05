@@ -5,7 +5,8 @@ public enum Topic
     Core,
     WebApi,
     Data,
-    PatternsDsaPerf
+    PatternsDsaPerf,
+    Architecture
 }
 
 public static class TopicExtensions
@@ -16,6 +17,7 @@ public static class TopicExtensions
         Topic.WebApi => "web-api",
         Topic.Data => "data",
         Topic.PatternsDsaPerf => "patterns-dsa-perf",
+        Topic.Architecture => "architecture",
         _ => throw new ArgumentOutOfRangeException(nameof(topic))
     };
 
@@ -25,6 +27,7 @@ public static class TopicExtensions
         Topic.WebApi => "Web + API",
         Topic.Data => "Data",
         Topic.PatternsDsaPerf => "Patterns / DSA / Perf",
+        Topic.Architecture => "Architecture",
         _ => throw new ArgumentOutOfRangeException(nameof(topic))
     };
 
@@ -36,6 +39,7 @@ public static class TopicExtensions
             case "web-api": topic = Topic.WebApi; return true;
             case "data": topic = Topic.Data; return true;
             case "patterns-dsa-perf": topic = Topic.PatternsDsaPerf; return true;
+            case "architecture": topic = Topic.Architecture; return true;
             default: topic = default; return false;
         }
     }

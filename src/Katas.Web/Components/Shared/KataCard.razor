@@ -17,10 +17,10 @@
             <span class="time">@Kata.EstimatedMinutes min</span>
         }
     </div>
-    @if (Kata.Tags.Count > 0)
+    @if (NonEmptyTags.Count > 0)
     {
         <div class="kata-tags">
-            @foreach (var tag in Kata.Tags)
+            @foreach (var tag in NonEmptyTags)
             {
                 <a class="tag" href="@TagUrl(tag)" title="Filter by tag: @tag">@tag</a>
             }
@@ -32,6 +32,10 @@
     [Parameter, EditorRequired] public Kata Kata { get; set; } = default!;
 
     private string DetailUrl => $"/kata/{Kata.Id}";
+
+    private IReadOnlyList<string> NonEmptyTags => Kata.Tags
+        .Where(t => !string.IsNullOrWhiteSpace(t))
+        .ToList();
 
     private static string TagUrl(string tag) =>
         QueryHelpers.AddQueryString("/catalog", "tag", tag);

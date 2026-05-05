@@ -114,8 +114,9 @@ public sealed class KataCatalog : IKataCatalog
                 Topic = topic,
                 Subtopic = dto.Subtopic,
                 Difficulty = difficulty,
-                Companies = dto.Companies,
-                Tags = dto.Tags,
+                // YAML can produce nulls for unquoted reserved words like `null`. Filter them out at the boundary.
+                Companies = dto.Companies.Where(c => !string.IsNullOrWhiteSpace(c)).ToList(),
+                Tags = dto.Tags.Where(t => !string.IsNullOrWhiteSpace(t)).ToList(),
                 EstimatedMinutes = dto.EstimatedMinutes,
                 FolderPath = folder,
                 ReadmePath = readme,

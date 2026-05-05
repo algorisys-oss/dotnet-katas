@@ -43,6 +43,17 @@
     </label>
 
     <label>
+        Tag
+        <select name="tag" @bind="_tag" @bind:after="Apply">
+            <option value="">any</option>
+            @foreach (var tg in KataCatalog.AllTags())
+            {
+                <option value="@tg">@tg</option>
+            }
+        </select>
+    </label>
+
+    <label>
         Search
         <input name="q" placeholder="title / tag / id" @bind="_search" @bind:event="onchange" @bind:after="Apply" />
     </label>
@@ -50,34 +61,61 @@
     <button type="button" class="btn" @onclick="Clear">Reset</button>
 </form>
 
+@if (!string.IsNullOrEmpty(_tag))
+{
+    <div class="active-filter">
+        Filtering by tag: <span class="tag active">@_tag</span>
+        <button type="button" class="btn-link" @onclick="@(() => ClearOne("tag"))">clear</button>
+    </div>
+}
+
 <div class="catalog-summary">
     <strong>@_results.Count</strong> kata(s) match
 </div>
 
-<div class="kata-grid">
-    @foreach (var kata in _results)
+@if (_results.Count == 0)
+{
+    <p class="muted">No katas match these filters. <button type="button" class="btn-link" @onclick="Clear">Reset</button></p>
+}
+else
+{
+    @foreach (var group in _grouped)
     {
-        <KataCard Kata="kata" />
+        <div class="catalog-section">
+            <h2>@group.Topic.DisplayName() <span class="muted">· @group.Items.Count</span></h2>
+            <div class="kata-grid">
+                @foreach (var kata in group.Items)
+                {
+                    <KataCard Kata="kata" />
+                }
+            </div>
+        </div>
     }
-</div>
+}
 
 @code {
     [SupplyParameterFromQuery(Name = "topic")]       public string? QTopic { get; set; }
     [SupplyParameterFromQuery(Name = "difficulty")]  public string? QDifficulty { get; set; }
     [SupplyParameterFromQuery(Name = "company")]     public string? QCompany { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")]         public string? QTag { get; set; }
     [SupplyParameterFromQuery(Name = "q")]           public string? QSearch { get; set; }
 
     private string _topic = "";
     private string _difficulty = "";
     private string _company = "";
+    private string _tag = "";
     private string _search = "";
     private IReadOnlyList<Kata> _results = Array.Empty<Kata>();
+    private IReadOnlyList<TopicSection> _grouped = Array.Empty<TopicSection>();
+
+    private record TopicSection(Topic Topic, IReadOnlyList<Kata> Items);
 
     protected override void OnParametersSet()
     {
         _topic = QTopic ?? "";
         _difficulty = QDifficulty ?? "";
         _company = QCompany ?? "";
+        _tag = QTag ?? "";
         _search = QSearch ?? "";
         Recompute();
     }
@@ -90,7 +128,14 @@
             Topic: topic,
             Difficulty: diff,
             Company: string.IsNullOrWhiteSpace(_company) ? null : _company,
+            Tag: string.IsNullOrWhiteSpace(_tag) ? null : _tag,
             Search: string.IsNullOrWhiteSpace(_search) ? null : _search));
+
+        _grouped = _results
+            .GroupBy(k => k.Topic)
+            .OrderBy(g => g.Key)
+            .Select(g => new TopicSection(g.Key, g.ToList()))
+            .ToList();
     }
 
     private void Apply()
@@ -99,13 +144,27 @@
         if (!string.IsNullOrEmpty(_topic)) q["topic"] = _topic;
         if (!string.IsNullOrEmpty(_difficulty)) q["difficulty"] = _difficulty;
         if (!string.IsNullOrEmpty(_company)) q["company"] = _company;
+        if (!string.IsNullOrEmpty(_tag)) q["tag"] = _tag;
         if (!string.IsNullOrEmpty(_search)) q["q"] = _search;
         Nav.NavigateTo(QueryHelpers.AddQueryString("/catalog", q));
     }
 
     private void Clear()
     {
-        _topic = _difficulty = _company = _search = "";
+        _topic = _difficulty = _company = _tag = _search = "";
         Nav.NavigateTo("/catalog");
+    }
+
+    private void ClearOne(string key)
+    {
+        switch (key)
+        {
+            case "topic": _topic = ""; break;
+            case "difficulty": _difficulty = ""; break;
+            case "company": _company = ""; break;
+            case "tag": _tag = ""; break;
+            case "q": _search = ""; break;
+        }
+        Apply();
     }
 }

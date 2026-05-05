@@ -81,6 +81,21 @@ public class KataCatalogTests : IDisposable
     }
 
     [Fact]
+    public void Filter_by_tag_is_case_insensitive()
+    {
+        Kata("core", "001", Make("core", "001", "mid", Array.Empty<string>(), new[] { "async", "deferred" }));
+        Kata("core", "002", Make("core", "002", "mid", Array.Empty<string>(), new[] { "Async" }));
+        Kata("core", "003", Make("core", "003", "mid", Array.Empty<string>(), new[] { "linq" }));
+
+        var cat = new KataCatalog(_root);
+
+        Assert.Equal(2, cat.Query(new KataFilter(Tag: "async")).Count);
+        Assert.Equal(2, cat.Query(new KataFilter(Tag: "ASYNC")).Count);
+        Assert.Single(cat.Query(new KataFilter(Tag: "deferred")));
+        Assert.Empty(cat.Query(new KataFilter(Tag: "missing")));
+    }
+
+    [Fact]
     public void Search_matches_title_or_tag()
     {
         Kata("core", "001-async-await", Make("core", "001-async-await", "senior", Array.Empty<string>(), new[] { "async" }));

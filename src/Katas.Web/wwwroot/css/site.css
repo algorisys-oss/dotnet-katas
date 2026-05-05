@@ -133,12 +133,21 @@ h3 { font-size: 16px; margin: 24px 0 8px; }
     padding: 16px;
     color: var(--fg);
     display: flex; flex-direction: column; gap: 10px;
+    position: relative;
 }
-.kata-card:hover { border-color: var(--accent); text-decoration: none; }
+.kata-card:hover { border-color: var(--accent); }
 .kata-card-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--fg-dim); }
-.kata-title { font-weight: 600; font-size: 15px; line-height: 1.4; }
+.kata-title { font-weight: 600; font-size: 15px; line-height: 1.4; color: var(--fg); }
+.kata-card-link { text-decoration: none; }
+.kata-card-link:hover { text-decoration: none; color: var(--fg); }
+.kata-card-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+}
 .kata-meta { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--fg-dim); }
-.kata-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.kata-tags { display: flex; gap: 6px; flex-wrap: wrap; position: relative; z-index: 1; }
 .tag {
     font-size: 11px;
     background: var(--bg-elev-2);
@@ -146,8 +155,22 @@ h3 { font-size: 16px; margin: 24px 0 8px; }
     padding: 2px 8px;
     border-radius: 999px;
     color: var(--fg-dim);
+    text-decoration: none;
+    transition: border-color 0.1s, color 0.1s;
 }
-a.tag:hover { color: var(--fg); }
+a.tag:hover { color: var(--fg); border-color: var(--accent); text-decoration: none; }
+.tag.active { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.catalog-section { margin: 28px 0 12px; }
+.catalog-section h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--fg-dim);
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+}
+.catalog-section .kata-grid { margin-bottom: 0; }
 
 .badge {
     display: inline-block;
@@ -185,6 +208,19 @@ a.tag:hover { color: var(--fg); }
 }
 
 .catalog-summary { color: var(--fg-dim); margin-bottom: 14px; }
+.active-filter {
+    display: flex; align-items: center; gap: 8px;
+    margin: 12px 0;
+    font-size: 13px;
+    color: var(--fg-dim);
+}
+.btn-link {
+    background: none; border: none; padding: 0;
+    color: var(--accent); cursor: pointer; font-size: inherit;
+    text-decoration: underline;
+}
+.btn-link:hover { opacity: 0.8; }
+.muted { color: var(--fg-dim); font-weight: normal; font-size: 13px; }
 
 .kata-head { margin-bottom: 24px; }
 .kata-head-meta { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; color: var(--fg-dim); font-size: 13px; }

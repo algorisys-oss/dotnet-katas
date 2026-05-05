@@ -1,11 +1,12 @@
 @using Katas.Core.Models
+@using Microsoft.AspNetCore.WebUtilities
 
-<a class="kata-card" href="@Url">
+<div class="kata-card">
     <div class="kata-card-head">
         <span class="topic">@Kata.Topic.DisplayName()</span>
         <DifficultyBadge Difficulty="Kata.Difficulty" />
     </div>
-    <div class="kata-title">@Kata.Title</div>
+    <a class="kata-title kata-card-link" href="@DetailUrl">@Kata.Title</a>
     <div class="kata-meta">
         @if (Kata.Companies.Count > 0)
         {
@@ -21,14 +22,17 @@
         <div class="kata-tags">
             @foreach (var tag in Kata.Tags)
             {
-                <span class="tag">@tag</span>
+                <a class="tag" href="@TagUrl(tag)" title="Filter by tag: @tag">@tag</a>
             }
         </div>
     }
-</a>
+</div>
 
 @code {
     [Parameter, EditorRequired] public Kata Kata { get; set; } = default!;
 
-    private string Url => $"/kata/{Kata.Id}";
+    private string DetailUrl => $"/kata/{Kata.Id}";
+
+    private static string TagUrl(string tag) =>
+        QueryHelpers.AddQueryString("/catalog", "tag", tag);
 }

@@ -1,0 +1,18 @@
+# LLM / AI context files
+CLAUDE.md
+.claude/
+
+# Internal scripts
+scripts/
+
+# Internal planning
+todo.md
+setup.md
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# OSS ignore itself
+.ossignore

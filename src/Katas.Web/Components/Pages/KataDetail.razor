@@ -5,6 +5,7 @@
 @inject IKataCatalog Catalog
 @inject MarkdownRenderer Markdown
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 @if (_kata is null)
 {
@@ -62,5 +63,16 @@ else
     protected override void OnParametersSet()
     {
         _kata = string.IsNullOrWhiteSpace(Slug) ? null : Catalog.GetById(Slug);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_kata is null) return;
+        try
+        {
+            await JS.InvokeVoidAsync("Prism.highlightAll");
+        }
+        catch (JSDisconnectedException) { /* circuit closing — ignore */ }
+        catch (TaskCanceledException) { /* page navigated away mid-call */ }
     }
 }

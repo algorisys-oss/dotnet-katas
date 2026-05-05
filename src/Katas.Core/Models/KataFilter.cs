@@ -5,4 +5,5 @@ public sealed record KataFilter(
     Difficulty? Difficulty = null,
     string? Company = null,
     string? Tag = null,
-    string? Search = null);
+    string? Search = null,
+    Track? Track = null);

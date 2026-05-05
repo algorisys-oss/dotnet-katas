@@ -25,15 +25,53 @@
     </div>
 </section>
 
+<section class="tracks">
+    <h2>Pick your track</h2>
+    <p class="muted">Pick a tier that matches where you are. Each track filters the catalog to katas at that depth.</p>
+    <div class="track-grid">
+        @foreach (var t in Tracks.All)
+        {
+            var count = Catalog.Query(new KataFilter(Track: t.Track)).Count;
+            <a class="track-card track-@t.Slug" href="/catalog?track=@t.Slug">
+                <div class="track-card-head">
+                    <span class="track-emoji">@t.Emoji</span>
+                    <div class="track-titles">
+                        <strong>@t.Name</strong>
+                        <span class="muted">@t.YearsRange</span>
+                    </div>
+                </div>
+                <div class="track-focus">@t.Focus</div>
+                <ul class="track-topics">
+                    @foreach (var topic in t.Topics.Take(4))
+                    {
+                        <li>@topic</li>
+                    }
+                    @if (t.Topics.Count > 4)
+                    {
+                        <li class="muted">+ @(t.Topics.Count - 4) more</li>
+                    }
+                </ul>
+                <div class="track-card-footer">
+                    <strong>@count</strong> kata@(count == 1 ? "" : "s")
+                    <span class="track-arrow">→</span>
+                </div>
+            </a>
+        }
+    </div>
+</section>
+
 <section class="topic-grid">
-    @foreach (var topic in Enum.GetValues<Topic>())
-    {
-        var count = Catalog.Query(new KataFilter(Topic: topic)).Count;
-        <a class="topic-card" href="/catalog?topic=@topic.ToSlug()">
-            <h3>@topic.DisplayName()</h3>
-            <p class="count">@count katas</p>
-        </a>
-    }
+    <h2>Browse by topic</h2>
+    <div class="topic-grid-inner">
+        @foreach (var topic in Enum.GetValues<Topic>())
+        {
+            var count = Catalog.Query(new KataFilter(Topic: topic)).Count;
+            <a class="topic-card" href="/catalog?topic=@topic.ToSlug()">
+                <h3>@topic.DisplayName()</h3>
+                <p class="count">@count katas</p>
+            </a>
+        }
+    </div>
 </section>
 
 @if (Catalog.All.Count > 0)

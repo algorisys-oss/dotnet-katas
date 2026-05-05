@@ -61,6 +61,18 @@
     <button type="button" class="btn" @onclick="Clear">Reset</button>
 </form>
 
+@if (!string.IsNullOrEmpty(_track) && Tracks.FindBySlug(_track) is { } activeTrack)
+{
+    <div class="track-banner track-@activeTrack.Slug">
+        <span class="track-emoji">@activeTrack.Emoji</span>
+        <div>
+            <strong>@activeTrack.Name</strong> · @activeTrack.YearsRange
+            <div class="muted">@activeTrack.Focus</div>
+        </div>
+        <button type="button" class="btn-link" @onclick="@(() => ClearOne("track"))">clear track</button>
+    </div>
+}
+
 @if (!string.IsNullOrEmpty(_tag))
 {
     <div class="active-filter">
@@ -98,12 +110,14 @@ else
     [SupplyParameterFromQuery(Name = "difficulty")]  public string? QDifficulty { get; set; }
     [SupplyParameterFromQuery(Name = "company")]     public string? QCompany { get; set; }
     [SupplyParameterFromQuery(Name = "tag")]         public string? QTag { get; set; }
+    [SupplyParameterFromQuery(Name = "track")]       public string? QTrack { get; set; }
     [SupplyParameterFromQuery(Name = "q")]           public string? QSearch { get; set; }
 
     private string _topic = "";
     private string _difficulty = "";
     private string _company = "";
     private string _tag = "";
+    private string _track = "";
     private string _search = "";
     private IReadOnlyList<Kata> _results = Array.Empty<Kata>();
     private IReadOnlyList<TopicSection> _grouped = Array.Empty<TopicSection>();
@@ -116,6 +130,7 @@ else
         _difficulty = QDifficulty ?? "";
         _company = QCompany ?? "";
         _tag = QTag ?? "";
+        _track = QTrack ?? "";
         _search = QSearch ?? "";
         Recompute();
     }
@@ -124,12 +139,14 @@ else
     {
         Topic? topic = TopicExtensions.TryParseSlug(_topic, out var t) ? t : null;
         Difficulty? diff = Enum.TryParse<Difficulty>(_difficulty, true, out var d) ? d : null;
+        Track? track = Tracks.FindBySlug(_track)?.Track;
         _results = KataCatalog.Query(new KataFilter(
             Topic: topic,
             Difficulty: diff,
             Company: string.IsNullOrWhiteSpace(_company) ? null : _company,
             Tag: string.IsNullOrWhiteSpace(_tag) ? null : _tag,
-            Search: string.IsNullOrWhiteSpace(_search) ? null : _search));
+            Search: string.IsNullOrWhiteSpace(_search) ? null : _search,
+            Track: track));
 
         _grouped = _results
             .GroupBy(k => k.Topic)
@@ -145,13 +162,14 @@ else
         if (!string.IsNullOrEmpty(_difficulty)) q["difficulty"] = _difficulty;
         if (!string.IsNullOrEmpty(_company)) q["company"] = _company;
         if (!string.IsNullOrEmpty(_tag)) q["tag"] = _tag;
+        if (!string.IsNullOrEmpty(_track)) q["track"] = _track;
         if (!string.IsNullOrEmpty(_search)) q["q"] = _search;
         Nav.NavigateTo(QueryHelpers.AddQueryString("/catalog", q));
     }
 
     private void Clear()
     {
-        _topic = _difficulty = _company = _tag = _search = "";
+        _topic = _difficulty = _company = _tag = _track = _search = "";
         Nav.NavigateTo("/catalog");
     }
 
@@ -163,6 +181,7 @@ else
             case "difficulty": _difficulty = ""; break;
             case "company": _company = ""; break;
             case "tag": _tag = ""; break;
+            case "track": _track = ""; break;
             case "q": _search = ""; break;
         }
         Apply();

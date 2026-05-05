@@ -38,6 +38,9 @@ public sealed class KataCatalog : IKataCatalog
             q = q.Where(k => k.Tags.Any(t =>
                 t.Equals(filter.Tag, StringComparison.OrdinalIgnoreCase)));
 
+        if (filter.Track is { } track)
+            q = q.Where(k => Tracks.Matches(k, track));
+
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var s = filter.Search.Trim();

@@ -12,12 +12,12 @@
                 <div class="vz-task2-kind @(f.Kind == "delegate" ? "on" : "")">
                     <strong>Delegate task</strong>
                     <code>Task.Run(() =&gt; Work())</code>
-                    <span>there IS a delegate — it gets queued to the pool</span>
+                    <span>there IS a delegate. It gets queued to the pool</span>
                 </div>
                 <div class="vz-task2-kind @(f.Kind == "promise" ? "on" : "")">
                     <strong>Promise task</strong>
                     <code>http.GetAsync(url)</code>
-                    <span>NO delegate — something external completes it later</span>
+                    <span>NO delegate, something external completes it later</span>
                 </div>
             </div>
 
@@ -56,31 +56,31 @@
 
     private static readonly Frame[] Frames =
     {
-        new("delegate", "WaitingToRun", "wait", "—", "—", "none",
+        new("delegate", "WaitingToRun", "wait", ", ", ", ", "none",
             "Thread pool queue", "the delegate is sitting in the queue", "wait", null, ""),
 
-        new("delegate", "Running", "run", "—", "—", "none",
+        new("delegate", "Running", "run", ", ", ", ", "none",
             "Pool thread #7", "executing your delegate", "run",
             "Only a DELEGATE task ever occupies a thread, and only while it is running.", "info"),
 
-        new("delegate", "RanToCompletion", "ok", "42", "—", "scheduled",
+        new("delegate", "RanToCompletion", "ok", "42", ", ", "scheduled",
             "Pool thread #7", "returned; the thread goes back to the pool", "done", null, ""),
 
-        new("promise", "WaitingForActivation", "wait", "—", "—", "none",
-            "Network stack / kernel", "socket read in flight — NO managed thread involved", "idle",
+        new("promise", "WaitingForActivation", "wait", ", ", ", ", "none",
+            "Network stack / kernel", "socket read in flight. NO managed thread involved", "idle",
             "This Task has no delegate and nothing to schedule. It is a handle to a future result, nothing more.", "info"),
 
-        new("promise", "WaitingForActivation", "wait", "—", "—", "1 (your await)",
+        new("promise", "WaitingForActivation", "wait", ", ", ", ", "1 (your await)",
             "Network stack / kernel", "still in flight; your method has already returned", "idle",
             "Awaiting it does not block or poll. It appends a continuation to the Task's list and returns.", "good"),
 
-        new("promise", "RanToCompletion", "ok", "byte[8192]", "—", "1 → scheduled",
+        new("promise", "RanToCompletion", "ok", "byte[8192]", ", ", "1 → scheduled",
             "I/O completion port", "data arrived; the continuation is queued to the pool", "run",
             "Completion is a callback from the OS, not a thread waking up from a wait. This is why 10,000 in-flight operations cost 10,000 registrations, not 10,000 threads.", "good"),
 
-        new("promise", "Faulted", "fail", "—", "TimeoutException", "1 → scheduled",
+        new("promise", "Faulted", "fail", ", ", "TimeoutException", "1 → scheduled",
             "I/O completion port", "the operation failed", "fail",
-            "A fault is stored on the Task, not thrown. It is rethrown at the point somebody awaits — which is why an unawaited faulted Task fails silently.", "bad")
+            "A fault is stored on the Task, not thrown. It is rethrown at the point somebody awaits, which is why an unawaited faulted Task fails silently.", "bad")
     };
 
     private static readonly string[] Notes =
@@ -88,9 +88,9 @@
         "Task.Run creates a Task with a delegate attached and queues it. The Task exists immediately; the work has not started.",
         "A pool worker picks it up. This is the only kind of Task that occupies a thread, and only for as long as the delegate runs.",
         "The delegate returns, the result is written into the Task, the state flips to RanToCompletion, and anything on the continuation list is scheduled. The thread is released.",
-        "Now the other kind. GetAsync returns a Task with no delegate at all — there is nothing to queue, and no thread is waiting anywhere. The socket read is happening in the kernel.",
+        "Now the other kind. GetAsync returns a Task with no delegate at all. There is nothing to queue, and no thread is waiting anywhere. The socket read is happening in the kernel.",
         "await appends your method's MoveNext to the Task's continuation list and returns. The awaiting thread is free. Ten thousand of these cost ten thousand list entries.",
-        "The OS signals completion, the result is written in, and the continuation is queued to the pool. A thread only becomes involved now — to run the rest of your method, not to wait.",
+        "The OS signals completion, the result is written in, and the continuation is queued to the pool. A thread only becomes involved now, to run the rest of your method, not to wait.",
         "A failure follows the same path but sets the exception holder instead of the result. Nothing throws until somebody awaits it; if nobody ever does, nobody ever finds out."
     };
 }

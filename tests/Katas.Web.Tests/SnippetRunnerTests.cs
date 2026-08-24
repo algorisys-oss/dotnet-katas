@@ -106,6 +106,27 @@ public class SnippetRunnerTests
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task Kills_the_child_when_the_consumer_abandons_the_iterator()
+    {
+        using var runner = new SnippetRunner(Sandbox());
+        var before = System.Diagnostics.Process.GetProcessesByName("dotnet").Length;
+
+        // A browser navigating away mid-run abandons the enumerator without cancelling.
+        await foreach (var line in runner.StreamAsync(
+                           "Console.WriteLine(\"started\");\nwhile (true) { }"))
+        {
+            if (line == "started") break;
+        }
+
+        await Task.Delay(2000);
+
+        var after = System.Diagnostics.Process.GetProcessesByName("dotnet").Length;
+        Assert.True(after <= before,
+            $"orphaned {after - before} dotnet process(es); the child must be killed on disposal");
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task Stops_cleanly_when_the_caller_cancels()
     {
         using var runner = new SnippetRunner(Sandbox());

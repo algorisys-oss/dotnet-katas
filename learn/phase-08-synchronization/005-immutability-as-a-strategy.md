@@ -15,12 +15,12 @@ Every lock in the previous four katas exists to stop one thread seeing another's
 half-finished write. If there are no writes, there is nothing to see.
 
 **Immutable data needs no synchronization at all.** Any number of threads may read it
-concurrently, forever, with zero coordination. That is not a trick — it is the removal of
+concurrently, forever, with zero coordination. That is not a trick. It is the removal of
 the problem.
 
 The pattern for state that must change is **copy-and-swap**:
 
-1. Read the current reference (atomic — it is a word-sized read).
+1. Read the current reference (atomic. It is a word-sized read).
 2. Build a *new* object with the change applied.
 3. Publish it with a single atomic reference assignment, usually
    `Interlocked.CompareExchange`.
@@ -28,8 +28,8 @@ The pattern for state that must change is **copy-and-swap**:
 Readers either see the old complete object or the new complete object. Never a mixture. No
 reader ever blocks, and there is no lock to order, forget, or deadlock on.
 
-The cost is allocation per write. That trade is excellent for read-mostly data — routing
-tables, configuration, feature flags, caches — and poor for write-heavy hot paths.
+The cost is allocation per write. That trade is excellent for read-mostly data, routing
+tables, configuration, feature flags, caches, and poor for write-heavy hot paths.
 
 ## Key Insight
 
@@ -109,19 +109,19 @@ no possibility of a torn read.
    Benchmark both under 4 readers. At what write ratio does the locked version win?
 2. Remove the CAS retry loop and use a plain assignment (`_map = updated`). Construct an
    interleaving where an update is lost. Why does the loop fix it?
-3. `ImmutableList<T>.Add` is O(log n), not O(n) — it shares structure with the original.
+3. `ImmutableList<T>.Add` is O(log n), not O(n). It shares structure with the original.
    Compare it to `list.ToList()` plus `Add` for 100,000 elements.
 
 ## Deep Dive
 
 **`ImmutableX` is not `ReadOnlyX`.** `ReadOnlyCollection<T>` is a *view* over a mutable list
-— the underlying list can still change under you, so it gives you no thread-safety at all.
+- the underlying list can still change under you, so it gives you no thread-safety at all.
 `ImmutableList<T>` genuinely cannot change; every "mutation" returns a new instance that
 shares most of its internal tree with the original, which is why `Add` is O(log n) rather
 than a full copy.
 
 **`ImmutableArray<T>` versus `ImmutableList<T>`** is the choice that matters in practice.
-`ImmutableArray<T>` is a struct wrapping a `T[]` — indexing and iteration are as fast as an
+`ImmutableArray<T>` is a struct wrapping a `T[]`, indexing and iteration are as fast as an
 array, but every mutation copies the whole thing, so it is O(n). `ImmutableList<T>` is an
 AVL tree: O(log n) mutation, but indexing and iteration are meaningfully slower and it
 allocates per node. Read-mostly with rare bulk replacement → `ImmutableArray`. Frequent
@@ -131,7 +131,7 @@ efficiently and freezes at the end.
 **`record` gives you the language-level version.** Value equality, `with` expressions, and
 init-only properties together make "produce a modified copy" a one-liner, and a record with
 only init-only members of immutable types is deeply immutable and therefore freely shareable.
-Note that `record` does *not* make member types immutable — a `record Order(List<Item> Items)`
+Note that `record` does *not* make member types immutable. A `record Order(List<Item> Items)`
 is a mutable object wearing an immutable hat.
 
 This is the design lesson of the whole phase. Ranked by robustness: **no shared state >

@@ -4,7 +4,7 @@ namespace Katas.Core.Services;
 
 /// <summary>
 /// Pulls the C# out of a kata's <c>## Experiment</c> section. The result is a complete
-/// top-level program — the same text a reader would paste into <c>dotnet new console</c>.
+/// top-level program. The same text a reader would paste into <c>dotnet new console</c>.
 /// </summary>
 public static class ExperimentExtractor
 {
@@ -26,7 +26,7 @@ public static class ExperimentExtractor
             var line = lines[i].TrimEnd('\r');
             var trimmed = line.Trim();
 
-            // Stop at the next section, but only outside a fence — a fence may contain '## '.
+            // Stop at the next section, but only outside a fence. A fence may contain '## '.
             if (!inFence && trimmed.StartsWith("## ", StringComparison.Ordinal)) break;
 
             if (trimmed.StartsWith("```", StringComparison.Ordinal))

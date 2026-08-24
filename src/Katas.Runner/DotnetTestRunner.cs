@@ -97,7 +97,7 @@ public sealed class DotnetTestRunner : IKataRunner
                     proc.Kill(entireProcessTree: true);
                 }
             }
-            catch { /* swallow — process may already be gone */ }
+            catch { /* swallow, process may already be gone */ }
             proc?.Dispose();
             _gate.Release();
         }

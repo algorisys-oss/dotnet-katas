@@ -14,10 +14,10 @@ estimated_minutes: 13
 Before a parallel loop runs a single item, something must decide **which thread gets which
 items**. That decision is made with no knowledge of what any item costs.
 
-- **Static range partitioning** — split the range into one contiguous block per worker, up
+- **Static range partitioning:** split the range into one contiguous block per worker, up
   front, and never revisit it. Cheap, allocation-free, and cache-friendly: each worker walks
   memory sequentially.
-- **Chunk partitioning** — workers take small chunks and come back for more. Balances well,
+- **Chunk partitioning:** workers take small chunks and come back for more. Balances well,
   but needs synchronisation on a shared enumerator.
 
 Static ranges have an obvious failure mode: wall time is set by the **slowest partition**, so
@@ -27,7 +27,7 @@ sit idle while one grinds.
 The TPL knows this, which is why `Parallel.For`/`ForEach` do **not** use a plain static
 split. They use a **replicating range partitioner with work stealing**: a worker that runs
 dry takes the *tail* of a busy worker's range. That is why the default usually copes with
-skew — and why you can destroy your own speedup by replacing it with a fixed
+skew, and why you can destroy your own speedup by replacing it with a fixed
 `Partitioner.Create(from, to, rangeSize)`.
 
 ## Key Insight
@@ -87,20 +87,20 @@ point, and it reproduces.)
 ## Challenge
 
 1. Change `Cost` to return `1` for every item. Both versions should now be close. That is the
-   case where static partitioning is fine — and it is also the case people extrapolate from.
+   case where static partitioning is fine, and it is also the case people extrapolate from.
 2. Shuffle the input before the static run (`skewed.OrderBy(_ => Random.Shared.Next())`).
    Randomising turns systematic skew into noise, which a static split handles well. Why is
    that a fragile fix in production?
 3. Sort the items most-expensive-first and re-run the static version.
-   Longest-processing-time-first is a classic scheduling heuristic — how close does it get?
+   Longest-processing-time-first is a classic scheduling heuristic, how close does it get?
 
 ## Deep Dive
 
 `Partitioner.Create` is the knob when you genuinely need to override the default.
-`EnumerablePartitionerOptions.NoBuffering` forces a chunk size of one — maximum balance,
+`EnumerablePartitionerOptions.NoBuffering` forces a chunk size of one, maximum balance,
 maximum synchronisation. `Partitioner.Create(from, to, rangeSize)` gives you explicit ranges
 and a body that takes a `(from, to)` tuple, which removes the per-item delegate call. That
-last one is a genuine optimisation for uniform, very cheap items — and, as the experiment
+last one is a genuine optimisation for uniform, very cheap items, and, as the experiment
 shows, a genuine pessimisation for skewed ones. Reach for it only with a measurement.
 
 **PLINQ partitions differently.** It uses static range partitioning for indexable sources and
@@ -111,7 +111,7 @@ PLINQ query underperforms on uneven work, `Partitioner.Create(source, NoBufferin
 **False sharing** hides here too. If each worker writes to `results[i]` and the indices are
 adjacent, several workers write into the same 64-byte cache line, and every write invalidates
 that line in the other cores' caches. The symptom is a parallel loop that is *slower* than
-serial with no lock anywhere. Fix it by accumulating into a thread-local and writing once —
+serial with no lock anywhere. Fix it by accumulating into a thread-local and writing once -
 the aggregation overload from the previous kata.
 
 **Ordering.** `Parallel.ForEach` makes no promise about execution order. If you need results

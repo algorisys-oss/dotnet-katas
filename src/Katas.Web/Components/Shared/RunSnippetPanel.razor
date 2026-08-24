@@ -50,9 +50,12 @@ else if (Runner.Enabled is false && !string.IsNullOrWhiteSpace(Runner.DisabledRe
     [Parameter, EditorRequired] public string? Code { get; set; }
     [Parameter] public bool ShowDisabledNote { get; set; }
 
+    private const int MaxOutputLines = 2_000;
+
     private string _code = "";
     private string _original = "";
     private readonly List<string> _lines = new();
+    private bool _truncated;
     private bool _running;
     private CancellationTokenSource? _cts;
 
@@ -73,6 +76,7 @@ else if (Runner.Enabled is false && !string.IsNullOrWhiteSpace(Runner.DisabledRe
     {
         _code = _original;
         _lines.Clear();
+        _truncated = false;
     }
 
     private void Stop() => _cts?.Cancel();
@@ -80,6 +84,7 @@ else if (Runner.Enabled is false && !string.IsNullOrWhiteSpace(Runner.DisabledRe
     private async Task Run()
     {
         _lines.Clear();
+        _truncated = false;
         _running = true;
         _cts = new CancellationTokenSource();
 
@@ -87,8 +92,21 @@ else if (Runner.Enabled is false && !string.IsNullOrWhiteSpace(Runner.DisabledRe
         {
             await foreach (var line in Runner.StreamAsync(_code, _cts.Token))
             {
+                // A chatty snippet must not be able to exhaust server memory or wedge the
+                // browser; stop collecting, but let the run finish so it is killed cleanly.
+                if (_lines.Count >= MaxOutputLines)
+                {
+                    if (!_truncated)
+                    {
+                        _truncated = true;
+                        _lines.Add($"[runner] output truncated at {MaxOutputLines:N0} lines.");
+                        await InvokeAsync(StateHasChanged);
+                    }
+                    continue;
+                }
+
                 _lines.Add(line);
-                if (_lines.Count % 4 == 0) await InvokeAsync(StateHasChanged);
+                if (_lines.Count % 8 == 0) await InvokeAsync(StateHasChanged);
             }
         }
         catch (OperationCanceledException)

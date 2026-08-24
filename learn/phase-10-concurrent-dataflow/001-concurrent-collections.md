@@ -24,7 +24,7 @@ and a different set of promises:
 
 The word "atomic" applies to each **method call**, never to a sequence of them. `TryGetValue`
 followed by `TryAdd` is two atomic operations with a race between them. That is why the
-composite methods — `GetOrAdd`, `AddOrUpdate`, `TryUpdate`, `TryRemove` — exist: they are the
+composite methods, `GetOrAdd`, `AddOrUpdate`, `TryUpdate`, `TryRemove`, exist: they are the
 atomic versions of the compound operations you would otherwise write by hand.
 
 Enumeration is a **weakly consistent snapshot**: it will not throw if the collection is
@@ -44,12 +44,12 @@ using System.Diagnostics;
 
 var dict = new ConcurrentDictionary<string, int>();
 
-// GetOrAdd's factory can run MORE THAN ONCE for the same key — only one result wins.
+// GetOrAdd's factory can run MORE THAN ONCE for the same key - only one result wins.
 var factoryCalls = 0;
 Parallel.For(0, 32, _ => dict.GetOrAdd("shared", _ => { Interlocked.Increment(ref factoryCalls); Thread.Sleep(1); return 1; }));
 Console.WriteLine($"GetOrAdd factory ran {factoryCalls} time(s) for one key; stored value = {dict["shared"]}");
 
-// Count and ToArray take EVERY stripe lock — they are not cheap.
+// Count and ToArray take EVERY stripe lock - they are not cheap.
 var big = new ConcurrentDictionary<int, int>(Enumerable.Range(0, 200_000).Select(i => new KeyValuePair<int, int>(i, i)));
 var sw = Stopwatch.StartNew();
 for (var i = 0; i < 200_000; i++) _ = big.Count;
@@ -58,7 +58,7 @@ sw.Restart();
 for (var i = 0; i < 200_000; i++) _ = big.ContainsKey(12345);
 Console.WriteLine($"200,000 × .ContainsKey: {sw.ElapsedMilliseconds,4} ms");
 
-// ConcurrentBag has no ordering — not FIFO, not LIFO, not anything.
+// ConcurrentBag has no ordering - not FIFO, not LIFO, not anything.
 var bag = new ConcurrentBag<int>();
 Parallel.For(0, 10, i => bag.Add(i));
 Console.WriteLine($"bag order  : {string.Join(",", bag)}");
@@ -72,7 +72,7 @@ var live = new ConcurrentDictionary<int, int>(Enumerable.Range(0, 1000).Select(i
 var writer = Task.Run(() => { for (var i = 1000; i < 5000; i++) live[i] = i; });
 var counted = live.Count(_ => true);
 await writer;
-Console.WriteLine($"enumerated {counted} while writing — no exception thrown");
+Console.WriteLine($"enumerated {counted} while writing - no exception thrown");
 ```
 
 ## Expected Output
@@ -83,13 +83,13 @@ GetOrAdd factory ran 13 time(s) for one key; stored value = 1
 200,000 × .ContainsKey:    7 ms
 bag order  : 7,6,3,5,9,2,8,1,4,0
 queue order: 0,1,2,3,4,5,6,7,8,9
-enumerated 5000 while writing — no exception thrown
+enumerated 5000 while writing - no exception thrown
 ```
 
-Three things to sit with. The `GetOrAdd` factory ran **thirteen times** for a single key —
+Three things to sit with. The `GetOrAdd` factory ran **thirteen times** for a single key -
 the stored value is consistent, but the factory is not called once. `.Count` is **an order of
 magnitude** more expensive than `.ContainsKey`, because it takes every stripe lock while
-`ContainsKey` takes none. And the bag returned neither insertion nor reverse order — it has
+`ContainsKey` takes none. And the bag returned neither insertion nor reverse order. It has
 no ordering to return.
 
 ## Challenge
@@ -107,19 +107,19 @@ no ordering to return.
 **`ConcurrentDictionary` is not always the right answer.** If reads dominate overwhelmingly
 and writes are rare bulk replacements, an immutable dictionary swapped with
 `Interlocked.Exchange` (phase 08) is faster for readers and simpler. If the dictionary is
-written once at startup and only read afterwards, a plain `Dictionary` is fastest of all —
+written once at startup and only read afterwards, a plain `Dictionary` is fastest of all -
 concurrent reads of an unmodified dictionary are safe.
 
 **`ConcurrentBag` is specialised, not general.** Each thread has its own local list, so
 `Add` and `Take` on the *same* thread are extremely fast with no contention at all. Only when
 a thread's local list is empty does it steal from another. That makes it excellent for
-"each worker produces and consumes its own items" — an object pool — and mediocre for a
+"each worker produces and consumes its own items". An object pool, and mediocre for a
 handoff between distinct producer and consumer threads, where every take is a steal.
 
 **`BlockingCollection<T>` is the older producer/consumer type** and it does what its name
 says: `Take()` blocks a thread when empty, `Add()` blocks when full. That is correct for a
 dedicated-thread pipeline and wrong for async code, where blocking a pool thread is the
-phase 05 problem. `Channel<T>` is its async replacement — the next kata.
+phase 05 problem. `Channel<T>` is its async replacement. The next kata.
 
 **`GetOrAdd` with a `Lazy<T>` value** is the standard fix for expensive or side-effecting
 factories:

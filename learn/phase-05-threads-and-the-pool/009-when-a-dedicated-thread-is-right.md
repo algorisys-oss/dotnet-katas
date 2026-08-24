@@ -14,7 +14,7 @@ estimated_minutes: 13
 Eight katas of "use the pool, use `Task`, use async" leaves an obvious question: is
 `new Thread(...)` ever correct?
 
-Yes, in four cases — all of which share the property that the work is **not a work item**:
+Yes, in four cases. All of which share the property that the work is **not a work item**:
 
 1. **A loop that runs for the life of the process.** A message pump, a device poller, a
    consumer draining a queue. Parking it on a pool thread permanently removes that thread
@@ -30,7 +30,7 @@ Yes, in four cases — all of which share the property that the work is **not a 
 scheduler implements the hint by creating a dedicated thread instead of borrowing a pool one,
 so you get a `Task` handle for a thread you effectively own.
 
-Everything else — anything short, bursty, or already asynchronous — belongs on the pool.
+Everything else, anything short, bursty, or already asynchronous, belongs on the pool.
 
 ## Key Insight
 
@@ -51,7 +51,7 @@ var dedicated = await Task.Factory.StartNew(() => Thread.CurrentThread.IsThreadP
 Console.WriteLine($"Task.Run    on a pool thread : {pooled}");
 Console.WriteLine($"LongRunning on a pool thread : {dedicated}");
 
-// 2. A dedicated consumer loop with cooperative shutdown — the canonical shape.
+// 2. A dedicated consumer loop with cooperative shutdown - the canonical shape.
 var queue = new System.Collections.Concurrent.BlockingCollection<int>(boundedCapacity: 8);
 var consumed = 0;
 var consumer = new Thread(() =>
@@ -95,7 +95,7 @@ current thread name : .NET Long Running Task
 consumer name       : consumer
 ```
 
-`LongRunning` really did produce a thread outside the pool — that is the whole difference
+`LongRunning` really did produce a thread outside the pool. That is the whole difference
 between the two calls, and it is why a `while (true)` loop belongs on one.
 
 The consumer shows the canonical shape: a dedicated background thread, a bounded queue, and
@@ -107,7 +107,7 @@ a pool thread's fixed 1 MB would have taken the process down long before that, b
 `StackOverflowException` cannot be caught.
 
 (The `current thread name` line reads `.NET Long Running Task` because the top-level `await`
-in step 1 resumed this code on the dedicated thread it created — an accidental but honest
+in step 1 resumed this code on the dedicated thread it created. An accidental but honest
 illustration that an `await` continuation lands wherever the scheduler put it.)
 
 ## Challenge
@@ -116,7 +116,7 @@ illustration that an `await` continuation lands wherever the scheduler put it.)
    them on an eight-core machine. Watch `ThreadPool.ThreadCount`, then explain what you have
    done to every other user of the pool.
 2. Rewrite case 2 with `Channel<T>` and an `await foreach` consumer (phase 10). It needs no
-   dedicated thread at all — which of the four justifying cases did the rewrite remove?
+   dedicated thread at all, which of the four justifying cases did the rewrite remove?
 3. Set `maxStackSize` to 256 KB and re-run case 3. The process dies rather than throwing:
    `StackOverflowException` cannot be caught in .NET Core. Why does that make stack depth an
    architectural constraint rather than an error-handling one?
@@ -126,7 +126,7 @@ illustration that an `await` continuation lands wherever the scheduler put it.)
 **`LongRunning` is a hint, not a contract.** It is interpreted by the *scheduler*, and only
 the default one honours it by creating a thread. A custom `TaskScheduler` is free to ignore
 it. If you need the guarantee, use `new Thread(...)` and expose a `TaskCompletionSource` for
-callers to await — that gives you a real thread and an awaitable handle.
+callers to await. That gives you a real thread and an awaitable handle.
 
 **Thread priority is weaker than it looks.** The OS ages priorities to prevent starvation, so
 a `Highest` thread does not reliably preempt others, and priority-based correctness produces
@@ -137,7 +137,7 @@ OS scheduler everywhere else. Both are last resorts with a benchmark attached.
 **Apartment state** is the one genuinely non-negotiable case.
 `thread.SetApartmentState(ApartmentState.STA)` must be set before `Start()`, cannot be
 changed afterwards, and is required by COM components and some Office/shell interop. Pool
-threads are always MTA, so STA work *must* have its own thread — and, because the component
+threads are always MTA, so STA work *must* have its own thread, and, because the component
 requires the *same* thread every time, usually its own message-pumping loop as well. This is
 the one place where a hand-rolled single-threaded scheduler is still standard practice.
 

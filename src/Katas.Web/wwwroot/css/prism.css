@@ -1,4 +1,4 @@
-/* Prism minimal theme — embedded, no CDN. Colours come from the theme tokens
+/* Prism minimal theme, embedded, no CDN. Colours come from the theme tokens
    in site.css so the same rules serve both light and dark. */
 code[class*="language-"], pre[class*="language-"] {
     color: var(--fg);

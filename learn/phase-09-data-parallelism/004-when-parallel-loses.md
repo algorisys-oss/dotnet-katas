@@ -19,23 +19,23 @@ speedup = 1 / ((1 - p) + p/n)
 ```
 
 The consequence is brutal and non-obvious. With **95% parallelisable** work and infinite
-cores, the ceiling is **20×**. At 90%, it is 10×. At 50%, it is 2× — no matter how many cores
+cores, the ceiling is **20×**. At 90%, it is 10×. At 50%, it is 2×. No matter how many cores
 you buy.
 
 And that is the optimistic model. It ignores the four costs that actually decide real
 results:
 
-1. **Partitioning and merging** — a fixed setup cost per parallel region.
-2. **Contention** — every shared lock, atomic, or cache line serialises part of the work.
-3. **Memory bandwidth** — eight cores share one memory bus. Bandwidth-bound work does not
+1. **Partitioning and merging**. A fixed setup cost per parallel region.
+2. **Contention**. Every shared lock, atomic, or cache line serialises part of the work.
+3. **Memory bandwidth**, eight cores share one memory bus. Bandwidth-bound work does not
    scale with cores at all.
-4. **GC pressure** — a parallel loop that allocates makes the GC the new bottleneck, and gen
+4. **GC pressure**. A parallel loop that allocates makes the GC the new bottleneck, and gen
    0 collections suspend every thread.
 
 ## Key Insight
 
 > Parallelism has a ceiling set by your serial fraction, and a floor set by overhead. Between
-> them is a window — and you only know whether you are in it by measuring.
+> them is a window, and you only know whether you are in it by measuring.
 
 ## Experiment
 
@@ -106,7 +106,7 @@ cores: 12
 Three parallel loops on the same twelve-core machine. The bandwidth-bound one came out
 **slower than serial**; the allocation-bound one barely moved; the compute-bound one scaled
 past 10×. Only the third was limited by the CPU. The other two were limited by the memory bus
-and by the garbage collector — shared resources that more cores do not multiply.
+and by the garbage collector, shared resources that more cores do not multiply.
 
 ## Challenge
 

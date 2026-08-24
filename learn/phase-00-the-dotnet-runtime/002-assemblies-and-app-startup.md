@@ -12,7 +12,7 @@ estimated_minutes: 10
 ## Concept
 
 An **assembly** is the unit of deployment and of versioning: one `.dll`, containing IL,
-metadata, and a manifest listing what it references. The CLR loads assemblies **lazily** —
+metadata, and a manifest listing what it references. The CLR loads assemblies **lazily** -
 a referenced DLL is not touched until a type inside it is first needed.
 
 That laziness makes startup a chain of first-touch events:
@@ -32,7 +32,7 @@ request and 4 ms after that" is this chain, not a bug.
 ## Key Insight
 
 > Nothing loads until something asks for it. Startup cost is the sum of every *first* use
-> on your startup path — assembly loads, static constructors, and JIT compilation.
+> on your startup path, assembly loads, static constructors, and JIT compilation.
 
 ## Experiment
 
@@ -78,7 +78,7 @@ loaded after:    22
 The count grows *between* the two prints, and the assemblies listed afterwards are exactly
 the ones the serializer needed. `System.Text.Json` and its dependencies were not loaded when
 the process started; the serialize call pulled them in. (Absolute counts depend on your
-runtime version and what else the program touches — the delta is the point.)
+runtime version and what else the program touches. The delta is the point.)
 
 ## Challenge
 
@@ -94,7 +94,7 @@ runtime version and what else the program touches — the delta is the point.)
 
 Static constructors are the sharpest edge here. The CLR guarantees a type's static
 constructor runs exactly once, before the first access to any static member or the first
-instance creation — and it does so under a lock. Two consequences bite in production:
+instance creation, and it does so under a lock. Two consequences bite in production:
 
 - **A static constructor that blocks is a startup stall for everyone**, because every other
   thread touching that type waits on the same type-initialisation lock.
@@ -105,7 +105,7 @@ instance creation — and it does so under a lock. Two consequences bite in prod
 
 `AssemblyLoadContext` is the extensibility point underneath all of this. The default
 context resolves from the app's `.deps.json`; plugin hosts create their own contexts to
-load a DLL — and its private dependency versions — in isolation, and to unload it later.
+load a DLL, and its private dependency versions, in isolation, and to unload it later.
 
 ## Common Mistakes
 
@@ -114,5 +114,5 @@ load a DLL — and its private dependency versions — in isolation, and to unlo
 - **Assuming a reference means a load.** Referencing an assembly at compile time costs
   nothing at runtime until a type in it is used.
 - **Blaming the framework for cold-start latency.** Hit the endpoint twice. If the second
-  call is fast, you are measuring first-touch cost, and the fix is R2R, AOT, or warmup —
+  call is fast, you are measuring first-touch cost, and the fix is R2R, AOT, or warmup -
   not micro-optimising your handler.

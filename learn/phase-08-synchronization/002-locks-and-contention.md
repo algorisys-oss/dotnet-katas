@@ -14,9 +14,9 @@ estimated_minutes: 14
 `lock (obj) { ... }` compiles to `Monitor.Enter(obj, ref taken)` and a `finally` with
 `Monitor.Exit(obj)`. The cost depends entirely on contention:
 
-- **Uncontended** — a compare-exchange on the object's header word. Tens of nanoseconds,
+- **Uncontended:** a compare-exchange on the object's header word. Tens of nanoseconds,
   entirely in user mode.
-- **Contended** — `Monitor` first *spins* for a short budget, betting the holder will release
+- **Contended:** `Monitor` first *spins* for a short budget, betting the holder will release
   quickly. If that fails, the thread **parks** in a kernel wait. The park-and-wake round trip
   is on the order of a microsecond: roughly a thousand times the uncontended cost.
 
@@ -24,7 +24,7 @@ The consequence is that throughput through a lock is capped at one thread, regar
 count. A 10 µs critical section caps you at 100,000 operations per second across the whole
 machine, and adding cores makes the waiting worse, not better.
 
-Locks are **reentrant** — the owning thread can re-enter without deadlocking, tracked by a
+Locks are **reentrant**. The owning thread can re-enter without deadlocking, tracked by a
 recursion count. That is convenient and it hides bugs, because it means a method can acquire
 a lock it did not know it already held.
 
@@ -65,7 +65,7 @@ for (var i = 0; i < 20_000_000; i++) lock (gate) { }
 Console.WriteLine($"20M uncontended locks  : {sw.ElapsedMilliseconds,5} ms");
 
 // Reentrancy is allowed and silent.
-lock (gate) { lock (gate) { Console.WriteLine("re-entered the same lock — no deadlock"); } }
+lock (gate) { lock (gate) { Console.WriteLine("re-entered the same lock - no deadlock"); } }
 
 // Lock ordering: the classic deadlock, avoided by always taking A before B.
 var a = new object(); var b = new object();
@@ -74,7 +74,7 @@ static void Ordered(object first, object second, string name)
     lock (first) { Thread.Sleep(10); lock (second) Console.WriteLine($"  {name} got both"); }
 }
 var t1 = Task.Run(() => Ordered(a, b, "T1"));
-var t2 = Task.Run(() => Ordered(a, b, "T2"));   // SAME order — safe
+var t2 = Task.Run(() => Ordered(a, b, "T2"));   // SAME order - safe
 await Task.WhenAll(t1, t2);
 ```
 
@@ -84,14 +84,14 @@ await Task.WhenAll(t1, t2);
 wide  critical section :   349 ms
 narrow critical section:    18 ms
 20M uncontended locks  :   590 ms
-re-entered the same lock — no deadlock
+re-entered the same lock - no deadlock
   T2 got both
   T1 got both
 ```
 
 Same work, same result, roughly **an order of magnitude faster** purely from moving the
 computation outside the lock. And 20 million *uncontended* acquisitions cost a few hundred
-milliseconds — tens of nanoseconds each. The lock is not the problem; holding it is.
+milliseconds, tens of nanoseconds each. The lock is not the problem; holding it is.
 
 ## Challenge
 
@@ -111,13 +111,13 @@ from outside; `lock (typeof(X))` is process-wide; and interned string literals m
 `lock ("key")` may be shared with completely unrelated code. `private readonly object _gate = new();`
 is the only form worth writing.
 
-**Deadlock needs four conditions simultaneously** — mutual exclusion, hold-and-wait, no
+**Deadlock needs four conditions simultaneously:** mutual exclusion, hold-and-wait, no
 pre-emption, and circular wait. You can only realistically attack the last one, which is why
 **consistent lock ordering** is the practical rule: define a global order over your locks and
 never take them out of order. `Monitor.TryEnter(obj, timeout)` gives you a way to detect a
 violation rather than hang, which is useful in diagnostics but is not a fix.
 
-**`lock` cannot contain an `await`** because `Monitor` is thread-affine — the entering thread
+**`lock` cannot contain an `await`** because `Monitor` is thread-affine. The entering thread
 must exit, and a continuation may resume elsewhere. The compiler rejects it. `SemaphoreSlim`
 with `WaitAsync` is the async-safe replacement, at the cost of losing reentrancy.
 
@@ -129,7 +129,7 @@ protecting" explicit in the field declaration.
 
 - **Doing work inside the lock that does not touch shared state.** The 7× above.
 - **`lock (this)` / `lock (typeof(T))` / `lock ("literal")`.** Exposes your lock to strangers.
-- **Calling out to unknown code while holding a lock** — an event, a virtual method, a
+- **Calling out to unknown code while holding a lock:** an event, a virtual method, a
   callback. You have no idea what it locks.
 - **Inconsistent lock ordering.** The only deadlock condition you can actually control.
 - **Relying on reentrancy.** It hides the fact that you cannot say which locks you hold.

@@ -14,21 +14,21 @@ estimated_minutes: 14
 `System.Threading.Channels` is the async-native producer/consumer queue. A `Channel<T>` has a
 `Writer` and a `Reader`, and both sides are fully asynchronous:
 
-- `await writer.WriteAsync(item)` — completes immediately if there is room; otherwise
+- `await writer.WriteAsync(item)`, completes immediately if there is room; otherwise
   suspends until a slot frees, **without holding a thread**.
-- `await foreach (var item in reader.ReadAllAsync())` — yields items as they arrive, and ends
+- `await foreach (var item in reader.ReadAllAsync())`, yields items as they arrive, and ends
   cleanly when the writer calls `Complete()`.
 
 Two flavours:
 
-- **Unbounded** — every write completes immediately. If the producer outruns the consumer,
+- **Unbounded:** every write completes immediately. If the producer outruns the consumer,
   the queue grows until the process dies. This is a memory leak with extra steps.
-- **Bounded(capacity)** — writes suspend when full. That suspension *is* backpressure: it
+- **Bounded(capacity):** writes suspend when full. That suspension *is* backpressure: it
   propagates the consumer's rate back to the producer automatically.
 
 `BoundedChannelFullMode` lets you choose the policy when full: `Wait` (the default, real
 backpressure), `DropOldest`, `DropNewest`, or `DropWrite`. For telemetry and metrics,
-dropping is usually correct — you would rather lose a sample than slow the request.
+dropping is usually correct. You would rather lose a sample than slow the request.
 
 ## Key Insight
 
@@ -111,7 +111,7 @@ unbounded queued 20,000 × 1KB with zero backpressure: 20 MB live
 DropOldest kept: 7,8,9
 ```
 
-The first few writes were instant — the buffer had room. From then on, every write waited
+The first few writes were instant. The buffer had room. From then on, every write waited
 almost exactly one consumer cycle (~30 ms). The producer self-throttled to the consumer's
 rate, on a handful of pool threads, with nothing blocked and no coordination code. And
 `DropOldest` kept only the three most recent samples.
@@ -119,7 +119,7 @@ rate, on a handful of pool threads, with nothing blocked and no coordination cod
 ## Challenge
 
 1. Switch to `CreateUnbounded` and re-run the first block. All 12 writes complete instantly
-   and the total time is unchanged — the work did not get faster, the queue just absorbed it.
+   and the total time is unchanged. The work did not get faster, the queue just absorbed it.
    Where did the risk go?
 2. Add a `CancellationToken` to both `WriteAsync` and `ReadAllAsync` and cancel mid-run. Which
    exception does each side see, and how do you shut down without losing queued items?
@@ -130,7 +130,7 @@ rate, on a handful of pool threads, with nothing blocked and no coordination cod
 ## Deep Dive
 
 `SingleReader = true` and `SingleWriter = true` are real optimisations, not documentation.
-They let the channel select an implementation with far less synchronisation — measurably
+They let the channel select an implementation with far less synchronisation, measurably
 faster on hot paths. Set them when true; the channel will not check, and lying produces
 corruption.
 
@@ -148,7 +148,7 @@ get backpressure, a clean shutdown, per-item scoping, and a queue depth you can 
 metric.
 
 **Channels versus `IAsyncEnumerable`**: a channel decouples the producer and consumer in
-*time* — they run independently and the buffer absorbs rate differences. An async stream is
+*time*. They run independently and the buffer absorbs rate differences. An async stream is
 strictly pull-based: the producer only runs when the consumer asks. Use a channel for fan-in,
 fan-out, and rate decoupling; use an async stream for a single lazy sequence.
 

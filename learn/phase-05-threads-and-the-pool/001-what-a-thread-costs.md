@@ -13,10 +13,10 @@ estimated_minutes: 12
 
 A managed `Thread` is a thin wrapper over an OS thread. Creating one means:
 
-- **Reserving 1 MB of stack** by default on Windows and Linux x64. Reserved, not committed —
+- **Reserving 1 MB of stack** by default on Windows and Linux x64. Reserved, not committed -
   but it is address space, and it commits as the thread goes deeper.
 - **A kernel object**, a thread ID, and an entry in the scheduler's run queue.
-- **Roughly 50–150 µs** of setup, which is ten to a hundred thousand times the cost of a
+- **Roughly 50-150 µs** of setup, which is ten to a hundred thousand times the cost of a
   method call.
 
 Then there is the ongoing cost. Only one thread per core can run at a time. More runnable
@@ -27,8 +27,8 @@ looks busy.
 
 Two distinctions to nail down now:
 
-- **Concurrency** — dealing with more than one thing at a time. Can happen on one thread.
-- **Parallelism** — doing more than one thing at a time. Needs more than one core.
+- **Concurrency:** dealing with more than one thing at a time. Can happen on one thread.
+- **Parallelism:** doing more than one thing at a time. Needs more than one core.
 - **Foreground threads** keep the process alive; **background threads** (`IsBackground = true`,
   and every thread-pool thread) do not.
 
@@ -84,7 +84,7 @@ processor count: 12
 ```
 
 Both finish quickly, but they pay for different things. The dedicated version created and
-destroyed a hundred OS threads — a megabyte of stack reserved and released a hundred times —
+destroyed a hundred OS threads. A megabyte of stack reserved and released a hundred times -
 to perform a hundred milliseconds of sleeping. The pool version reused threads it already
 had. Scale the count up (challenge 1) and the two diverge sharply, because thread creation is
 a per-thread cost that the pool pays once for the whole process.
@@ -102,7 +102,7 @@ a per-thread cost that the pool pays once for the whole process.
 
 `Thread.Sleep(0)` yields only to a thread of equal priority on the same core, and returns
 immediately if there is none. `Thread.Yield()` yields to any thread on the same core.
-`Thread.Sleep(1)` actually parks and, on Windows, waits for the next scheduler tick —
+`Thread.Sleep(1)` actually parks and, on Windows, waits for the next scheduler tick -
 historically ~15.6 ms unless the timer resolution has been raised. All three appear in
 spin-wait code and all three mean different things; `SpinWait` exists so you do not have to
 choose.
@@ -112,7 +112,7 @@ starvation, so a `Highest`-priority thread does not reliably preempt others, and
 priority for correctness produces bugs that only appear on a differently-loaded machine.
 
 The reason `Thread` is still the right choice occasionally: a long-running, dedicated loop
-that should never occupy a pool thread — a message pump, a device poller, a custom
+that should never occupy a pool thread. A message pump, a device poller, a custom
 scheduler. For that, `new Thread(...) { IsBackground = true }` is correct, and
 `Task.Factory.StartNew(..., TaskCreationOptions.LongRunning)` is the Task-shaped equivalent.
 

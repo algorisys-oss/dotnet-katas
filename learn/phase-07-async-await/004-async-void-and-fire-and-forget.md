@@ -16,7 +16,7 @@ things at once:
 
 - **You cannot await it.** There is no Task, so nobody can know when it finished.
 - **You cannot catch its exceptions.** `AsyncVoidMethodBuilder` has no Task to fault, so it
-  rethrows the exception on the `SynchronizationContext` — or, with no context, on a
+  rethrows the exception on the `SynchronizationContext`, or, with no context, on a
   **thread-pool thread, where it crashes the process**.
 - **You cannot compose it.** No `WhenAll`, no timeout, no cancellation observation.
 
@@ -52,14 +52,14 @@ static async Task FireAndForgetTask()
     throw new InvalidOperationException("but you can catch me");
 }
 
-// 1. Cannot be caught. (Left commented — it would terminate the process.)
+// 1. Cannot be caught. (Left commented - it would terminate the process.)
 // try { FireAndForgetVoid(); } catch { Console.WriteLine("never reached"); }
 
 // 2. The Task version is catchable.
 try { await FireAndForgetTask(); }
 catch (InvalidOperationException ex) { Console.WriteLine($"caught: {ex.Message}"); }
 
-// 3. Discarding a Task also loses the exception — but safely.
+// 3. Discarding a Task also loses the exception - but safely.
 TaskScheduler.UnobservedTaskException += (_, e) =>
 {
     Console.WriteLine($"UNOBSERVED: {e.Exception.InnerException?.Message}");
@@ -82,7 +82,7 @@ await Task.Delay(100);
 static void TakesAction(Action a) => a();
 var sw = Stopwatch.StartNew();
 TakesAction(async () => { await Task.Delay(500); Console.WriteLine("  lambda finished"); });
-Console.WriteLine($"TakesAction returned after {sw.ElapsedMilliseconds} ms — it did not wait");
+Console.WriteLine($"TakesAction returned after {sw.ElapsedMilliseconds} ms - it did not wait");
 await Task.Delay(600);
 ```
 
@@ -92,13 +92,13 @@ await Task.Delay(600);
 caught: but you can catch me
 UNOBSERVED: but you can catch me
 handled: but you can catch me
-TakesAction returned after 4 ms — it did not wait
+TakesAction returned after 4 ms - it did not wait
   lambda finished
 ```
 
 Case 5 is the one that bites in real code: `TakesAction` returned immediately because the
-lambda became `async void`. Any cleanup after the call — disposing a scope, closing a
-transaction — happens while the lambda is still running.
+lambda became `async void`. Any cleanup after the call, disposing a scope, closing a
+transaction, happens while the lambda is still running.
 
 ## Challenge
 
@@ -108,24 +108,24 @@ transaction — happens while the lambda is still running.
    normal event. Read the compile error, then write the correct `async void` wrapper with a
    try/catch.
 3. `System.Threading.Timer` takes a `TimerCallback` (a void delegate). Write a timer that runs
-   async work correctly — including preventing overlapping runs.
+   async work correctly, including preventing overlapping runs.
 
 ## Deep Dive
 
 For real background work in a server, none of the above is the right answer.
 `_ = Task.Run(...)` has no lifecycle: shutdown will not wait for it, nothing restarts it if
-it dies, and it has no DI scope — so resolving a scoped `DbContext` inside it throws or,
+it dies, and it has no DI scope, so resolving a scoped `DbContext` inside it throws or,
 worse, uses a disposed one.
 
 Use `IHostedService` / `BackgroundService`, which participates in graceful shutdown via
 `stoppingToken`. For work triggered *per request* that must outlive the response, the correct
 shape is a queue: the request writes to a `Channel<T>`, and a `BackgroundService` drains it
 with its own DI scope per item. That gives you backpressure, observability, and a clean
-shutdown — none of which fire-and-forget has.
+shutdown, none of which fire-and-forget has.
 
 The reason `async void` behaves this way is visible in the builders. `AsyncTaskMethodBuilder`
 has `SetException(e)`, which faults the Task. `AsyncVoidMethodBuilder` has no Task, so its
-`SetException` calls `SynchronizationContext.Post` with a delegate that rethrows — or
+`SetException` calls `SynchronizationContext.Post` with a delegate that rethrows, or
 `ThreadPool.QueueUserWorkItem` if there is no context. An exception thrown from a pool work
 item is unhandled, and unhandled exceptions terminate .NET Core processes.
 

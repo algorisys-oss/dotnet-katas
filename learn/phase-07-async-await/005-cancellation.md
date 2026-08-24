@@ -11,7 +11,7 @@ estimated_minutes: 13
 
 ## Concept
 
-There is no way to stop a running thread in .NET. `Thread.Abort` is gone — it could
+There is no way to stop a running thread in .NET. `Thread.Abort` is gone. It could
 interrupt anywhere, including inside a `finally` or a lock, leaving state corrupted.
 
 What replaced it is a **protocol**, not a mechanism:
@@ -23,7 +23,7 @@ What replaced it is a **protocol**, not a mechanism:
 
 `Cancel()` flips a flag and runs the registered callbacks **synchronously on the calling
 thread**. Nothing is interrupted. Code that never checks the token simply runs to
-completion — the request is "cancelled" and your server is still working on it.
+completion. The request is "cancelled" and your server is still working on it.
 
 Cancellation surfaces as `OperationCanceledException`, which is deliberately a *different*
 kind of exception from a failure: it means "you asked for this", and it should generally not
@@ -68,7 +68,7 @@ sw.Restart();
 using (var cts = new CancellationTokenSource(120))
 {
     await IgnorantAsync(cts.Token);
-    Console.WriteLine($"ignorant ran to completion at {sw.ElapsedMilliseconds} ms — token ignored");
+    Console.WriteLine($"ignorant ran to completion at {sw.ElapsedMilliseconds} ms - token ignored");
 }
 
 // Linking: cancel if EITHER the caller cancels or our timeout fires.
@@ -94,7 +94,7 @@ cts2.Cancel();
 
 ```
 cooperative cancelled at 136 ms
-ignorant ran to completion at 506 ms — token ignored
+ignorant ran to completion at 506 ms - token ignored
 linked cancelled at 99 ms (caller=False, timeout=True)
 cancelling from thread 7
 callback on thread 7
@@ -118,7 +118,7 @@ thread, synchronously.
 ## Deep Dive
 
 **The token belongs in the signature.** A method that can take a while and does not accept a
-`CancellationToken` cannot be cancelled by anyone, ever — and cannot be fixed without a
+`CancellationToken` cannot be cancelled by anyone, ever, and cannot be fixed without a
 breaking change. The convention is a last parameter,
 `CancellationToken cancellationToken = default`.
 

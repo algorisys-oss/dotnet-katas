@@ -11,14 +11,14 @@ estimated_minutes: 13
 
 ## Concept
 
-Sometimes a value should be ambient — available deep in a call stack without threading it
+Sometimes a value should be ambient, available deep in a call stack without threading it
 through every signature. Correlation IDs, the current user, a transaction scope, a culture.
 
 .NET gives you two mechanisms that look interchangeable and are not:
 
-- **`ThreadLocal<T>`** / `[ThreadStatic]` — one slot per **thread**. A value set on thread 7
+- **`ThreadLocal<T>`** / `[ThreadStatic]`: one slot per **thread**. A value set on thread 7
   is visible only on thread 7.
-- **`AsyncLocal<T>`** — one slot per **logical async flow**. It rides on `ExecutionContext`,
+- **`AsyncLocal<T>`:** one slot per **logical async flow**. It rides on `ExecutionContext`,
   which is captured at every `await` and restored when the continuation runs, on whatever
   thread that turns out to be.
 
@@ -70,7 +70,7 @@ child after set        thread=  7  ThreadLocal=<null>   AsyncLocal=changed-in-ch
 parent after child     thread=  7  ThreadLocal=<null>   AsyncLocal=req-42
 ```
 
-The thread changed at the `await` and `ThreadLocal` went null — silently. `AsyncLocal`
+The thread changed at the `await` and `ThreadLocal` went null, silently. `AsyncLocal`
 followed the logical flow. And the last two lines show the copy-on-write behaviour: the child
 saw the parent's value and could change its own copy, but the parent was unaffected.
 
@@ -81,7 +81,7 @@ saw the parent's value and could change its own copy, but the parent was unaffec
 2. Call `ExecutionContext.SuppressFlow()` before a `Task.Run` and observe what `AsyncLocal`
    reports inside. When is suppressing flow the right thing to do?
 3. Set an `AsyncLocal` inside a `foreach` that starts 1,000 tasks. Measure allocations. Each
-   *write* copies the context — where does that cost land?
+   *write* copies the context, where does that cost land?
 
 ## Deep Dive
 
@@ -97,7 +97,7 @@ is immutable, so setting `.Value` allocates a new context and every subsequent `
 captures the larger one. Setting an `AsyncLocal` once per request is fine. Setting one in a
 loop is a real allocation source.
 
-`[ThreadStatic]` still has legitimate uses — a per-thread scratch buffer or random-number
+`[ThreadStatic]` still has legitimate uses. A per-thread scratch buffer or random-number
 generator in genuinely thread-bound, synchronous code (`Random.Shared` is implemented this
 way). The rule is simply that it must not span an `await`.
 

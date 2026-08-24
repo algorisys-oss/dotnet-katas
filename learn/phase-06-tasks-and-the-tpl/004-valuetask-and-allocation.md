@@ -12,8 +12,8 @@ estimated_minutes: 12
 ## Concept
 
 Every `async Task<T>` that actually suspends allocates: the boxed state machine, and a
-`Task<T>` to hand back. For a method that *usually completes synchronously* — a cache hit, a
-buffered stream read, a value already in memory — that is an allocation per call for nothing.
+`Task<T>` to hand back. For a method that *usually completes synchronously*. A cache hit, a
+buffered stream read, a value already in memory. That is an allocation per call for nothing.
 
 `ValueTask<T>` is a struct with two fields: a `T` and an object. On the synchronous path it
 holds the value directly and allocates nothing. Only when the operation genuinely has to
@@ -26,7 +26,7 @@ The cost is a much stricter contract. A `ValueTask`:
 - must not have `.Result` read before it completes;
 - must not be stored and re-used.
 
-Violating any of these is undefined behaviour, not an exception — and with a pooled
+Violating any of these is undefined behaviour, not an exception, and with a pooled
 `IValueTaskSource` backing it, you can read another operation's result. `Task` has none of
 these restrictions because it is immutable once completed.
 
@@ -82,7 +82,7 @@ ValueTask (async) :  2,818,176 bytes
 cached / cached
 ```
 
-Seventy-two bytes across a hundred thousand calls — a one-off, not per call. The `Task`
+Seventy-two bytes across a hundred thousand calls. A one-off, not per call. The `Task`
 version allocated **seven megabytes** for the same work: a `Task<string>` per call, every
 call, to carry a value it already had. On the asynchronous path `ValueTask` allocates as much
 as `Task` did, sometimes marginally more because it wraps. The win is entirely in the
@@ -93,7 +93,7 @@ already-have-the-answer case.
 1. `await` the same `ValueTask` twice directly (no `AsTask`). It may work, throw, or return
    garbage depending on the backing source. Explain why "it worked in my test" proves nothing.
 2. Add `[MethodImpl(MethodImplOptions.AggressiveInlining)]` and split the method into a
-   synchronous fast path plus a private `async ValueTask<T> Slow(...)`. Measure again — why
+   synchronous fast path plus a private `async ValueTask<T> Slow(...)`. Measure again, why
    is that shape faster than one `async` method?
 3. Find `Stream.ReadAsync`, `Channel<T>.Reader.ReadAsync`, and `IAsyncEnumerator.MoveNextAsync`
    in the BCL. All three return `ValueTask`. What do they have in common?
@@ -113,12 +113,12 @@ private async Task<string> SlowAsync(int id) { ... }
 
 Marking the outer method `async` forces the compiler to build a state machine for it even
 when it returns immediately. Keeping the outer method synchronous means the fast path
-executes no async machinery whatsoever — the difference between "allocates nothing" and
+executes no async machinery whatsoever. The difference between "allocates nothing" and
 "allocates nothing but still runs a state machine".
 
 `IValueTaskSource<T>` is the tier below. It lets a single object serve many sequential
 operations by handing out `ValueTask`s backed by itself with a version token that
-invalidates the previous one. `Socket`, `Channel`, and `PipeReader` all do this — it is how
+invalidates the previous one. `Socket`, `Channel`, and `PipeReader` all do this. It is how
 a high-throughput server performs millions of async reads with zero steady-state allocation.
 It is also exactly why awaiting a `ValueTask` twice can return *another operation's* result.
 

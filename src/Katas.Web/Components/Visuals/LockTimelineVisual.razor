@@ -98,9 +98,9 @@
     private static readonly string[] Notes =
     {
         "Three threads doing independent work in parallel. This part scales with cores.",
-        "T1 reaches the lock and takes it uncontended. On .NET that is a cheap CAS on the object header — tens of nanoseconds, no kernel involved.",
+        "T1 reaches the lock and takes it uncontended. On .NET that is a cheap CAS on the object header, tens of nanoseconds, no kernel involved.",
         "T2 arrives and finds the lock held. It does not park immediately: Monitor spins briefly, betting the holder will release within a few hundred cycles.",
-        "T1 is still inside. Both waiters exhaust their spin budget and park in a kernel wait. That transition costs roughly a microsecond each way — a thousand times the uncontended case.",
+        "T1 is still inside. Both waiters exhaust their spin budget and park in a kernel wait. That transition costs roughly a microsecond each way. A thousand times the uncontended case.",
         "T1 releases and the OS wakes T2. Notice what the timeline now is: strictly one thread at a time through this section, plus wake-up latency between each.",
         "T3's turn. The three threads have been serialised. The wider critical section is, the closer the whole program gets to single-threaded.",
         "All done. Adding a fourth core would not have helped: the lock, not the CPU, was the bottleneck."

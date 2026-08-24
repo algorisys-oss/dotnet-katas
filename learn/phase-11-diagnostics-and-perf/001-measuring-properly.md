@@ -12,7 +12,7 @@ estimated_minutes: 12
 ## Concept
 
 A `Stopwatch` around a loop is wrong in at least five ways, and all five push in the same
-direction — they make whichever version you wrote second look better.
+direction. They make whichever version you wrote second look better.
 
 - **JIT warmup.** The first call compiles at tier 0; hot methods are recompiled at tier 1
   after ~30 calls. Timing from cold measures the compiler.
@@ -63,7 +63,7 @@ sw2.Restart();
 for (var i = 0; i < 10_000_000; i++) sink += Math.Sqrt(i);
 Console.WriteLine($"consumed  : {sw2.ElapsedMilliseconds} ms   (sink={sink:F0})");
 
-Console.WriteLine($"\nbuild configuration: {(IsDebug() ? "DEBUG — measurements are meaningless" : "RELEASE")}");
+Console.WriteLine($"\nbuild configuration: {(IsDebug() ? "DEBUG - measurements are meaningless" : "RELEASE")}");
 static bool IsDebug()
 {
 #if DEBUG
@@ -91,7 +91,7 @@ consumed  : 29 ms   (sink=21081849486)
 build configuration: RELEASE
 ```
 
-`Builder` measured several times slower cold than warm — a difference from JIT alone that is
+`Builder` measured several times slower cold than warm. A difference from JIT alone that is
 larger than many of the gaps people optimise for, and it lands on whichever version you time
 first. And the discarded loop was **several times faster** than the consumed one, because
 most of it did not happen: with the result unused, the JIT is free to delete the work.
@@ -108,7 +108,7 @@ most of it did not happen: with the result unused, the JIT is free to delete the
 ## Deep Dive
 
 **Micro-benchmarks answer micro-questions.** `StringBuilder` beating `+=` by 40× in a loop
-does not mean your API got faster — if string concatenation is 0.1% of request time, you have
+does not mean your API got faster, if string concatenation is 0.1% of request time, you have
 improved nothing measurable. The order of operations is always: profile the whole system,
 find where the time actually is, *then* micro-benchmark the candidate fix.
 

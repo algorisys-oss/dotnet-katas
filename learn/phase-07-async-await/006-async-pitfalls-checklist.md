@@ -24,7 +24,7 @@ under two seconds, and each one maps to a mechanism you have already seen.
 | 6 | no `CancellationToken` | cannot be stopped | add the parameter, pass it down |
 | 7 | `async` with no `await` | state machine for nothing | make it synchronous |
 | 8 | `return await x;` as the whole body | extra state machine | `return x;` |
-| 9 | `lock` around an `await` | does not compile — and the intent is wrong | `SemaphoreSlim` |
+| 9 | `lock` around an `await` | does not compile: and the intent is wrong | `SemaphoreSlim` |
 | 10 | `Parallel.ForEach` over async work | one blocked thread per item | `Parallel.ForEachAsync` |
 
 Number 8 has an exception worth knowing: inside a `using`, a `try/finally`, or when you need
@@ -44,7 +44,7 @@ static async Task<int> IoAsync(int ms) { await Task.Delay(ms); return ms; }
 
 var sw = Stopwatch.StartNew();
 
-// #3 — serialised
+// #3 - serialised
 sw.Restart();
 var total = 0;
 foreach (var i in Enumerable.Range(0, 10)) total += await IoAsync(50);
@@ -54,7 +54,7 @@ sw.Restart();
 total = (await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => IoAsync(50)))).Sum();
 Console.WriteLine($"   WhenAll              : {sw.ElapsedMilliseconds,5} ms");
 
-// #10 — Parallel.ForEach blocks a thread per item; ForEachAsync does not.
+// #10 - Parallel.ForEach blocks a thread per item; ForEachAsync does not.
 sw.Restart();
 Parallel.ForEach(Enumerable.Range(0, 20), _ => IoAsync(50).Wait());
 Console.WriteLine($"10. Parallel.ForEach     : {sw.ElapsedMilliseconds,5} ms  threads={ThreadPool.ThreadCount}");
@@ -65,7 +65,7 @@ await Parallel.ForEachAsync(Enumerable.Range(0, 20),
     async (_, ct) => await IoAsync(50));
 Console.WriteLine($"    Parallel.ForEachAsync: {sw.ElapsedMilliseconds,5} ms  threads={ThreadPool.ThreadCount}");
 
-// #9 — a lock cannot span an await; a semaphore can.
+// #9 - a lock cannot span an await; a semaphore can.
 var gate = new SemaphoreSlim(1, 1);
 var order = new List<int>();
 await Task.WhenAll(Enumerable.Range(0, 5).Select(async i =>
@@ -76,7 +76,7 @@ await Task.WhenAll(Enumerable.Range(0, 5).Select(async i =>
 }));
 Console.WriteLine($"9. semaphore serialised : {order.Count} items, no interleaving");
 
-// #8 — elide when there is nothing to do around the await.
+// #8 - elide when there is nothing to do around the await.
 static Task<int> Elided(int ms) => IoAsync(ms);              // no state machine
 static async Task<int> NotElided(int ms) => await IoAsync(ms); // one extra
 Console.WriteLine($"8. both return {await Elided(1)} and {await NotElided(1)}");
@@ -110,15 +110,15 @@ operations overlapped.
 **Why `lock` cannot contain an `await`** is worth understanding rather than memorising.
 `Monitor` is *thread-affine*: the thread that entered must be the thread that exits. An
 `await` may resume on a different thread, which would attempt to release a lock it never
-took — a `SynchronizationLockException` at best, corruption at worst. The compiler forbids
+took. A `SynchronizationLockException` at best, corruption at worst. The compiler forbids
 it outright. `SemaphoreSlim` has no thread affinity: it counts permits rather than tracking
 an owner, so `WaitAsync` and `Release` may happen on different threads. That freedom is also
-why a semaphore will not save you from a missing `finally` — it is not reentrant and it does
+why a semaphore will not save you from a missing `finally`. It is not reentrant and it does
 not unwind automatically.
 
 **`return await` elision** has a real cost either way. Eliding removes a state machine and a
 Task allocation. Keeping it means this frame appears in the exception's stack trace, and it
-is *mandatory* inside `using`/`try` — eliding there returns the task before the `finally`
+is *mandatory* inside `using`/`try`, eliding there returns the task before the `finally`
 runs, disposing the resource while the operation is still using it. That specific mistake
 produces `ObjectDisposedException` from code that looks obviously correct.
 

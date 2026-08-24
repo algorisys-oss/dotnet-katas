@@ -41,7 +41,7 @@
 @code {
     private const string Caption =
         "State -1 means 'running or done'. A non-negative state is a suspension point the "
-        + "next MoveNext() will jump to. Nothing is threaded here — the method simply "
+        + "next MoveNext() will jump to. Nothing is threaded here. The method simply "
         + "returns, and a callback calls MoveNext() again later.";
 
     private static readonly string[] Source =
@@ -60,28 +60,28 @@
 
     private static readonly Frame[] Frames =
     {
-        new(0, -1, "default", "—", "—", "caller's thread (#1)", "caller",
+        new(0, -1, "default", ", ", ", ", "caller's thread (#1)", "caller",
             "Caller invokes LoadAsync. The compiler allocates the state machine and calls builder.Start(ref sm), which calls MoveNext() synchronously."),
 
-        new(2, -1, "created", "—", "—", "caller's thread (#1)", "caller",
+        new(2, -1, "created", ", ", ", ", "caller's thread (#1)", "caller",
             "MoveNext() runs the code before the first await, on the caller's thread. Still fully synchronous."),
 
-        new(3, -1, "created", "not yet", "—", "caller's thread (#1)", "caller",
+        new(3, -1, "created", "not yet", ", ", "caller's thread (#1)", "caller",
             "GetByteArrayAsync(url) is called and returns a Task. We capture its awaiter and ask: IsCompleted?"),
 
-        new(3, 0, "created", "incomplete", "—", "caller's thread (#1)", "caller",
+        new(3, 0, "created", "incomplete", ", ", "caller's thread (#1)", "caller",
             "Not complete. State is set to 0, the awaiter is boxed into the heap-allocated state machine, and AwaitUnsafeOnCompleted schedules MoveNext as the continuation."),
 
-        new(3, 0, "created", "waiting", "—", "— (nobody)", "none",
+        new(3, 0, "created", "waiting", ", ", "- (nobody)", "none",
             "MoveNext() RETURNS. LoadAsync returns its Task to the caller, whose thread is free. No thread is blocked or occupied waiting for the socket."),
 
-        new(3, 0, "created", "completed", "—", "pool thread (#7)", "pool",
+        new(3, 0, "created", "completed", ", ", "pool thread (#7)", "pool",
             "The socket read completes. The I/O completion port queues the continuation, and a thread-pool thread calls MoveNext() a second time."),
 
         new(4, -1, "created", "consumed", "byte[8192]", "pool thread (#7)", "pool",
-            "The jump table sends control to case 0 — right back after the await. GetResult() gives the byte[], stored in the hoisted local. Note the thread changed."),
+            "The jump table sends control to case 0, right back after the await. GetResult() gives the byte[], stored in the hoisted local. Note the thread changed."),
 
-        new(5, -2, "SetResult(8192)", "—", "byte[8192]", "pool thread (#7)", "pool",
+        new(5, -2, "SetResult(8192)", ", ", "byte[8192]", "pool thread (#7)", "pool",
             "return runs builder.SetResult(8192). State becomes -2 (done), the returned Task transitions to RanToCompletion, and anything awaiting it is scheduled.")
     };
 
@@ -89,11 +89,11 @@
     {
         "An async method starts life as a perfectly ordinary synchronous call. The 'async' keyword changes the compiler's codegen, not the calling convention.",
         "Everything before the first await runs eagerly on the caller's thread. This is why an argument-validation throw in an async method surfaces on the returned Task, not at the call site.",
-        "await is not a keyword the runtime knows. It compiles into GetAwaiter(), then a check of IsCompleted — the fast path that avoids all machinery if the value is already there.",
-        "The suspension point is a number. State 0 marks 'resume at the first await'. Only now does the struct get boxed onto the heap — the one allocation an incomplete await costs.",
+        "await is not a keyword the runtime knows. It compiles into GetAwaiter(), then a check of IsCompleted. The fast path that avoids all machinery if the value is already there.",
+        "The suspension point is a number. State 0 marks 'resume at the first await'. Only now does the struct get boxed onto the heap. The one allocation an incomplete await costs.",
         "This is the whole point. The method returns while the work is still in flight, so the thread goes back to serving other requests. Scalability comes from here, not from parallelism.",
         "The continuation runs wherever the scheduler puts it. With no SynchronizationContext, that is a thread-pool thread.",
         "MoveNext() is re-entered and a switch on the state field jumps into the middle of your method. Locals survived because the compiler hoisted them into fields.",
-        "Completing the method means completing the Task, which schedules whoever was awaiting it — and the same dance runs one level up."
+        "Completing the method means completing the Task, which schedules whoever was awaiting it, and the same dance runs one level up."
     };
 }

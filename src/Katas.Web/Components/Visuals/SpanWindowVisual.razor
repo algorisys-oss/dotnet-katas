@@ -7,7 +7,7 @@
         @{ var f = Frames[step]; }
 
         <div class="vz-span">
-            <span class="vz-label">Original buffer — one allocation, never copied</span>
+            <span class="vz-label">Original buffer. One allocation, never copied</span>
             <div class="vz-span-buf">
                 @foreach (var (c, i) in Source.Select((c, i) => (c, i)))
                 {
@@ -57,7 +57,7 @@
     private static readonly Frame[] Frames =
     {
         new(0, 23, "whole buffer", "ReadOnlySpan<char> s = line;", "var s = line;",
-            "0 bytes", "0 bytes — same reference"),
+            "0 bytes", "0 bytes, same reference"),
         new(0, 10, "the date", "s[..10]", "line.Substring(0, 10)",
             "0 bytes", "44 bytes"),
         new(11, 8, "the action", "s[11..19]", "line.Substring(11, 8)",
@@ -70,10 +70,10 @@
 
     private static readonly string[] Notes =
     {
-        "One string on the heap. A span over it stores a managed pointer to its first character and a length — nothing is copied to create it.",
+        "One string on the heap. A span over it stores a managed pointer to its first character and a length. Nothing is copied to create it.",
         "Slicing the date: the span's pointer stays where it is and the length becomes 10. Two numbers changed. Substring allocates a new string object and copies ten characters into it.",
-        "Slicing the middle field moves the pointer forward eleven characters. Still no allocation. Substring cannot do this — a string always owns its own characters, so it must copy.",
+        "Slicing the middle field moves the pointer forward eleven characters. Still no allocation. Substring cannot do this. A string always owns its own characters, so it must copy.",
         "The tail slice is the same operation again. Three fields extracted, still zero bytes allocated, still one string on the heap.",
-        "The payoff: int.Parse has a span overload, so the number is parsed straight out of the original buffer. The Substring version allocates a throwaway string on every call — multiply by a million log lines and that is the difference between no GC pressure and gigabytes of it."
+        "The payoff: int.Parse has a span overload, so the number is parsed straight out of the original buffer. The Substring version allocates a throwaway string on every call, multiply by a million log lines and that is the difference between no GC pressure and gigabytes of it."
     };
 }

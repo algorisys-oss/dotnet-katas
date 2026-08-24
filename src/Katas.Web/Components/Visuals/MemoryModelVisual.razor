@@ -8,7 +8,7 @@
 
         <div class="vz-mm">
             <div class="vz-mm-core">
-                <span class="vz-label">Core 0 — writer</span>
+                <span class="vz-label">Core 0, writer</span>
                 <pre class="vz-mini"><code>_data  = 42;
 _ready = true;</code></pre>
                 <div class="vz-mm-buf">
@@ -31,7 +31,7 @@ _ready = true;</code></pre>
             </div>
 
             <div class="vz-mm-core">
-                <span class="vz-label">Core 1 — reader</span>
+                <span class="vz-label">Core 1, reader</span>
                 <pre class="vz-mini"><code>while (!_ready) { }
 Use(_data);</code></pre>
                 <div class="vz-mm-saw">
@@ -60,13 +60,13 @@ Use(_data);</code></pre>
 
     private static readonly Frame[] Frames =
     {
-        new(Array.Empty<string>(), "0", "false", "false", "—", false, null, ""),
-        new(new[] { "_data=42" }, "0", "false", "false", "—", false, null, ""),
-        new(new[] { "_data=42", "_ready=true" }, "0", "false", "false", "—", false, null, ""),
-        new(new[] { "_data=42" }, "0", "true", "false", "—", false,
-            "The store buffer drained out of order — _ready reached memory before _data. Nothing forbids this; the two writes are independent as far as the hardware and the JIT can tell.", "info"),
+        new(Array.Empty<string>(), "0", "false", "false", ", ", false, null, ""),
+        new(new[] { "_data=42" }, "0", "false", "false", ", ", false, null, ""),
+        new(new[] { "_data=42", "_ready=true" }, "0", "false", "false", ", ", false, null, ""),
+        new(new[] { "_data=42" }, "0", "true", "false", ", ", false,
+            "The store buffer drained out of order, _ready reached memory before _data. Nothing forbids this; the two writes are independent as far as the hardware and the JIT can tell.", "info"),
         new(new[] { "_data=42" }, "0", "true", "true", "0", true,
-            "Core 1 sees _ready = true, exits the spin, and reads _data — getting 0. The 'impossible' state is live.", "bad"),
+            "Core 1 sees _ready = true, exits the spin, and reads _data, getting 0. The 'impossible' state is live.", "bad"),
         new(Array.Empty<string>(), "42", "true", "true", "0", true,
             "_data lands a moment later, but the reader already used the stale 0. Torn logic, no exception, and it reproduces on ARM far more often than on x86.", "bad"),
         new(Array.Empty<string>(), "42", "true", "true", "42", false,
@@ -77,10 +77,10 @@ Use(_data);</code></pre>
     {
         "Both fields start at their defaults. The writer intends: publish the data, then set the flag.",
         "The write to _data goes into Core 0's store buffer, not straight to memory. This is what makes writes fast.",
-        "The write to _ready joins it. In program order _data is first — but the buffer is not required to drain in order, and the JIT was not required to keep that order either.",
+        "The write to _ready joins it. In program order _data is first, but the buffer is not required to drain in order, and the JIT was not required to keep that order either.",
         "The flag becomes globally visible before the data does. Your source said otherwise; neither the ECMA-335 memory model nor the CPU promised to honour it.",
         "The reader's spin loop exits on a true flag and then reads garbage. This is the classic double-checked-locking and lazy-init bug.",
-        "Memory eventually converges — but 'eventually' is no use to code that already read the wrong value.",
+        "Memory eventually converges, but 'eventually' is no use to code that already read the wrong value.",
         "volatile is not about caching or atomicity. It is about ordering: it constrains which reorderings the compiler and CPU may perform around that access."
     };
 }

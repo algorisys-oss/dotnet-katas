@@ -62,7 +62,7 @@
         _ => "idle"
     };
 
-    private static Worker Idle(string n) => new(n, "—", "idle");
+    private static Worker Idle(string n) => new(n, ", ", "idle");
 
     private static readonly Frame[] Frames =
     {
@@ -112,12 +112,12 @@
 
     private static readonly string[] Notes =
     {
-        "Six work items are queued. The pool starts with one worker per core — four here — and all of them are idle.",
+        "Six work items are queued. The pool starts with one worker per core, four here, and all of them are idle.",
         "Each worker dequeues an item and runs it. Two items are still waiting; that is normal and healthy.",
-        "Every running item calls task.Result. The thread does not return to the pool — it sits in a kernel wait. Four threads, four blocked.",
+        "Every running item calls task.Result. The thread does not return to the pool. It sits in a kernel wait. Four threads, four blocked.",
         "New work keeps arriving. With every worker blocked there is nobody left to dequeue, so the queue grows. From outside this looks like a hang, not a slowdown.",
-        "The hill-climbing heuristic notices the queue is not draining and injects one extra thread — but only about twice a second. Recovery is on the order of seconds, not microseconds.",
+        "The hill-climbing heuristic notices the queue is not draining and injects one extra thread, but only about twice a second. Recovery is on the order of seconds, not microseconds.",
         "The I/O finally completes, the blocked threads unwind, and the backlog drains in a rush.",
-        "Everything is idle again. Nothing crashed — which is exactly why thread-pool starvation is so hard to diagnose from a stack trace."
+        "Everything is idle again. Nothing crashed, which is exactly why thread-pool starvation is so hard to diagnose from a stack trace."
     };
 }

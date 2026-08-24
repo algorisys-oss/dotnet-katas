@@ -40,7 +40,7 @@ using System.Runtime.CompilerServices;
 Console.WriteLine("using block:");
 using (var a = new Tracked("a")) { }
 
-Console.WriteLine("using declaration — closes at end of scope:");
+Console.WriteLine("using declaration - closes at end of scope:");
 {
     using var b = new Tracked("b");
     Console.WriteLine("  ...work...");
@@ -88,7 +88,7 @@ sealed class Tracked : IDisposable
 using block:
   open   a
   close  a
-using declaration — closes at end of scope:
+using declaration - closes at end of scope:
   open   b
   ...work...
   close  b
@@ -103,7 +103,7 @@ no using at all:
 done
 ```
 
-Note the reverse disposal order — `using` declarations unwind like a stack, which is what
+Note the reverse disposal order. `using` declarations unwind like a stack, which is what
 you want when `second` depends on `first`. And the leaked instance was only cleaned up
 because a finalizer existed and a full GC happened to run.
 
@@ -120,13 +120,13 @@ because a finalizer existed and a full GC happened to run.
 
 The full `Dispose(bool disposing)` pattern exists only for classes that own **unmanaged**
 resources directly *and* are not sealed. If your class merely holds other `IDisposable`
-fields — the overwhelmingly common case — you need a plain `Dispose()`, no finalizer, and no
+fields. The overwhelmingly common case. You need a plain `Dispose()`, no finalizer, and no
 `SuppressFinalize`. Prefer `SafeHandle` over a raw `IntPtr` and you almost never need a
 finalizer at all: `SafeHandle` has one, is reference-counted, and is hardened against being
 released mid-P/Invoke.
 
 `HttpClient` is the standard trap and it fails in both directions. Disposing one you did not
-create — or creating one per request — exhausts sockets, because the underlying TCP
+create, or creating one per request, exhausts sockets, because the underlying TCP
 connections linger in `TIME_WAIT` after disposal. Making one `static` forever means it never
 picks up DNS changes. `IHttpClientFactory` solves both by pooling and rotating the handlers
 underneath, so the `HttpClient` you get is cheap and safe to discard.

@@ -27,7 +27,7 @@ That produces three very different outcomes for the same mistake:
 
 Since .NET 2.0 an unhandled exception on *any* thread tears down the process. That was a
 deliberate change from .NET 1.x, where such exceptions were swallowed and left the program
-running in a corrupted state — which is far worse, but far less visible.
+running in a corrupted state, which is far worse, but far less visible.
 
 `Task` is the exception. Its builder catches everything and stores it on the returned Task,
 which is why `Task`-based code fails quietly and `Thread`-based code fails loudly.
@@ -42,7 +42,7 @@ which is why `Task`-based code fails quietly and `Thread`-based code fails loudl
 ```csharp
 using System.Diagnostics;
 
-// 1. try/catch around Start() protects nothing — the exception is on the OTHER stack.
+// 1. try/catch around Start() protects nothing - the exception is on the OTHER stack.
 var caught = "nothing";
 var guarded = new Thread(() =>
 {
@@ -93,7 +93,7 @@ process still running      : True
 ```
 
 `outer catch fired` never printed. The `try` around `guarded.Start()` and `guarded.Join()`
-is on a different stack from the exception, so it can never see it — the only frame that
+is on a different stack from the exception, so it can never see it. The only frame that
 caught anything was the one *inside* the delegate.
 
 The `Task` behaved in the opposite way: it swallowed the throw into `task.Exception` and left
@@ -105,7 +105,7 @@ default is safe on its own.
 1. Uncomment case 5 and run it. The process terminates and your `UnhandledException` handler
    fires with `IsTerminating = true`. Confirm that returning from the handler does *not*
    prevent the exit.
-2. Replace the `Thread` in case 5 with `ThreadPool.QueueUserWorkItem`. Same outcome — a pool
+2. Replace the `Thread` in case 5 with `ThreadPool.QueueUserWorkItem`. Same outcome. A pool
    thread is still a thread. Then try `Task.Run` and observe the difference.
 3. Write an `async void` method that throws after an `await`, call it, and wait. Explain
    which of the five rows in the table above it lands on, and why `async void` is the one
@@ -115,28 +115,28 @@ default is safe on its own.
 
 **`AppDomain.CurrentDomain.UnhandledException` is a notification, not a handler.** By the
 time it fires the runtime has already committed to terminating; `e.IsTerminating` will be
-`true` and there is no way to veto it. Its job is to get one last structured log line out —
+`true` and there is no way to veto it. Its job is to get one last structured log line out -
 so keep the handler tiny, synchronous, and incapable of throwing. A handler that itself
 throws produces a much less useful crash.
 
 The related hooks are worth knowing as a set:
 
-- `AppDomain.UnhandledException` — any thread, terminal, log-only.
-- `TaskScheduler.UnobservedTaskException` — a faulted `Task` that nobody awaited, collected
+- `AppDomain.UnhandledException`. Any thread, terminal, log-only.
+- `TaskScheduler.UnobservedTaskException`. A faulted `Task` that nobody awaited, collected
   by the GC. **Not** terminal since .NET 4.5, and easy to miss entirely. Subscribing and
   logging is worth doing in any long-running service.
-- `AppDomain.FirstChanceException` — fires for *every* exception before any catch runs.
+- `AppDomain.FirstChanceException`, fires for *every* exception before any catch runs.
   Extremely noisy; useful for short diagnostic sessions, never in steady state.
 
 **The design rule** is simply that every long-lived thread's delegate should be a
-`try`/`catch` that logs and exits cleanly — the `SafeThread` shape in the experiment. And
+`try`/`catch` that logs and exits cleanly. The `SafeThread` shape in the experiment. And
 in modern code the more important rule is one level up: prefer `Task`, `IHostedService`, or
 `BackgroundService`, which give you the try/catch, the cancellation, and the shutdown
 participation without you having to remember any of it.
 
 Note the asymmetry this creates. `Task`-based code that swallows failures silently is the
 *opposite* failure mode from `Thread`-based code that crashes loudly. Neither is safe by
-default — one hides bugs, the other amplifies them — which is why both need an explicit
+default. One hides bugs, the other amplifies them, which is why both need an explicit
 policy.
 
 ## Common Mistakes

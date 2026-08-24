@@ -15,10 +15,10 @@ Your source has an order. The machine does not have to honour it.
 
 Three separate layers may reorder memory operations:
 
-1. **The C# compiler** — limited, but real.
-2. **The JIT** — may hoist a loop-invariant read into a register, so a loop never re-reads
+1. **The C# compiler**, limited, but real.
+2. **The JIT**, may hoist a loop-invariant read into a register, so a loop never re-reads
    the field at all.
-3. **The CPU** — store buffers, out-of-order execution, and cache coherency mean writes
+3. **The CPU**, store buffers, out-of-order execution, and cache coherency mean writes
    become visible to other cores in an order that is not necessarily the order they were
    issued.
 
@@ -46,7 +46,7 @@ longer a hypothetical.
 ```csharp
 using System.Diagnostics;
 
-// 1. The JIT hoists a non-volatile read out of the loop — the loop never sees the change.
+// 1. The JIT hoists a non-volatile read out of the loop - the loop never sees the change.
 var h = new Hoisting();
 var spinner = new Thread(h.Spin) { IsBackground = true };
 spinner.Start();
@@ -54,7 +54,7 @@ Thread.Sleep(200);
 h.Stop();
 Console.WriteLine(spinner.Join(1000)
     ? $"loop exited after {h.Spins:N0} spins"
-    : "loop NEVER EXITED — the read was hoisted into a register");
+    : "loop NEVER EXITED - the read was hoisted into a register");
 
 // 2. Store/load reordering. Under a strong model this is rare; run it enough and it appears.
 int x = 0, y = 0, r1 = 0, r2 = 0, anomalies = 0;
@@ -87,7 +87,7 @@ class Hoisting
 ## Expected Output
 
 ```
-loop NEVER EXITED — the read was hoisted into a register
+loop NEVER EXITED - the read was hoisted into a register
 r1==0 && r2==0 observed 254 times in 200,000 runs
 Interlocked.MemoryBarrier / Volatile.Write are full and release fences
 Volatile.Read(x) = 1
@@ -95,7 +95,7 @@ Volatile.Read(x) = 1
 
 In a Release build the spin loop typically hangs forever: the JIT proved `_stop` is not
 modified inside the loop and cached it in a register. Add `volatile` and it exits promptly.
-And case 2 produces an outcome that no interleaving of the two threads can explain —
+And case 2 produces an outcome that no interleaving of the two threads can explain -
 sequential reasoning says at least one of `r1`, `r2` must be 1.
 
 ## Challenge
@@ -142,7 +142,7 @@ type-initialisation rules.
 
 The general rule for the memory model is the same shape: if you find yourself reasoning about
 fences, you are probably one level too low. Use `lock`, `Interlocked`, `Lazy<T>`, immutable
-data, or a concurrent collection. Reserve `volatile` for the one pattern it genuinely fits —
+data, or a concurrent collection. Reserve `volatile` for the one pattern it genuinely fits -
 a simple flag polled by one thread and set by another.
 
 ## Common Mistakes

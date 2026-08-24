@@ -16,7 +16,7 @@ estimated_minutes: 13
 six fields with `Split` allocates seven objects to represent data you already had.
 
 `Span<T>` is a `ref struct` holding a managed pointer and a length. Slicing one produces
-another span over **the same memory** — no allocation, no copy, and bounds-checked. It can
+another span over **the same memory**. No allocation, no copy, and bounds-checked. It can
 point at an array, at a string, at `stackalloc` memory, or at unmanaged memory, so one API
 covers all four.
 
@@ -61,7 +61,7 @@ var written = 0;
 foreach (var c in "hello world") if (c != ' ') buf[written++] = char.ToUpperInvariant(c);
 Console.WriteLine(new string(buf[..written]));
 
-// A span aliases its source — writing through it mutates the original array.
+// A span aliases its source - writing through it mutates the original array.
 var nums = new[] { 1, 2, 3, 4, 5 };
 Span<int> middle = nums.AsSpan(1, 3);
 middle[0] = 99;
@@ -77,7 +77,7 @@ HELLOWORLD
 1,99,3,4,5
 ```
 
-Zero. Not "fewer" — the span version allocates nothing at all, because every slice is a
+Zero. Not "fewer". The span version allocates nothing at all, because every slice is a
 recalculated pointer and length over the original string's memory. And the last line proves
 the aliasing: writing to `middle[0]` changed `nums[1]`.
 
@@ -97,8 +97,8 @@ the aliasing: writing to `middle[0]` changed `nums[1]`.
 parsing path can go from bytes to values without ever materialising an intermediate string.
 
 `ArrayPool<T>.Shared` covers the case span cannot: a buffer that is too large for the stack
-or must outlive the frame. `Rent` gives you an array **at least** the size you asked for —
-always use the length you requested, not `array.Length` — and `Return` puts it back. Failing
+or must outlive the frame. `Rent` gives you an array **at least** the size you asked for -
+always use the length you requested, not `array.Length`, and `Return` puts it back. Failing
 to return is not a leak, just a lost optimisation; returning twice, or using the array after
 returning it, is a real and very confusing bug.
 

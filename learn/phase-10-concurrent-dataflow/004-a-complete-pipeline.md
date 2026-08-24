@@ -133,7 +133,7 @@ sink was the bottleneck: 60 records / 2 concurrent × 30 ms ≈ 900 ms
 
 The total is within a few percent of the sink's theoretical minimum. Stages 1 and 2 could
 have gone faster and did not, because the bounded channel in front of the sink filled up and
-pushed back — with no coordination code anywhere. Fewer than a dozen pool threads carried
+pushed back, with no coordination code anywhere. Fewer than a dozen pool threads carried
 sixty records through four concurrent stages.
 
 ## Challenge
@@ -141,7 +141,7 @@ sixty records through four concurrent stages.
 1. Raise the sink's `MaxDegreeOfParallelism` to 8 and re-run. Which stage becomes the
    bottleneck next, and does the total match its theoretical minimum too?
 2. Instrument buffer depth: log `toSave.Reader.Count` every 100 ms from a separate task. A
-   consistently full buffer names your bottleneck — this is the metric to export in
+   consistently full buffer names your bottleneck. This is the metric to export in
    production.
 3. Make stage 2 throw on one record. Trace exactly what happens to the other stages, then fix
    the shutdown so a single poison message does not tear down the pipeline.
@@ -149,28 +149,28 @@ sixty records through four concurrent stages.
 ## Deep Dive
 
 **Where the exception handling has to go.** In the code above, a throw inside a
-`Parallel.ForEachAsync` body cancels that stage and propagates out of `Task.WhenAll` — but
+`Parallel.ForEachAsync` body cancels that stage and propagates out of `Task.WhenAll`, but
 the `finally` blocks still call `Complete()`, so downstream stages drain and exit cleanly
 rather than hanging. That is the property to preserve: **always `Complete()` the downstream
 writer in a `finally`**, or a failure upstream turns into a deadlock downstream. For a poison
-message specifically, catch inside the body, log, and continue — a single bad record should
+message specifically, catch inside the body, log, and continue. A single bad record should
 not stop the pipeline.
 
 **Cancellation ordering matters.** Cancelling the token abandons whatever is buffered. For a
 graceful drain, stop the *source*, `Complete()` its writer, and let the pipeline finish
-naturally — `await sink` will return when the last item is through. Reserve the token for
+naturally, `await sink` will return when the last item is through. Reserve the token for
 "stop now, we are shutting down". A `BackgroundService` gets both: `stoppingToken` for hard
 stop and its own flag for graceful drain.
 
 **The observability that matters** is buffer depth per stage. It is the direct, real-time
-answer to "which stage is the bottleneck" — the stage whose *input* buffer is persistently
+answer to "which stage is the bottleneck". The stage whose *input* buffer is persistently
 full is the one to scale. Export it as a gauge alongside per-stage throughput and you can
 capacity-plan without a profiler.
 
 **Where to go from here.** `System.Threading.Tasks.Dataflow` (`TransformBlock`,
 `ActionBlock`, `BufferBlock`) provides this shape as a library, with linking, completion
 propagation, and bounded capacity built in. For anything crossing a process boundary the
-answer is a real broker — the in-memory pipeline is a component of a service, not a
+answer is a real broker. The in-memory pipeline is a component of a service, not a
 replacement for a queue.
 
 ## Common Mistakes

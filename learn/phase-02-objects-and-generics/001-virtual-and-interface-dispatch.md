@@ -12,7 +12,7 @@ estimated_minutes: 12
 ## Concept
 
 Every reference-type object starts with two hidden words: a sync block index and a
-**method table pointer**. The method table is the type's identity at runtime — it is what
+**method table pointer**. The method table is the type's identity at runtime. It is what
 `GetType()` returns, what a cast checks, and what a virtual call reads.
 
 Three dispatch mechanisms, in ascending cost:
@@ -21,11 +21,11 @@ Three dispatch mechanisms, in ascending cost:
   and the JIT can inline it.
 - **Virtual call** (`callvirt` on a virtual method): load the object's method table pointer,
   index a fixed slot, jump. One indirection, and it also serves as the null check.
-- **Interface call**: the interface's slot is not at a fixed offset — a class may implement
-  many interfaces in any order — so the runtime uses a per-call-site **stub** that caches
+- **Interface call**: the interface's slot is not at a fixed offset. A class may implement
+  many interfaces in any order, so the runtime uses a per-call-site **stub** that caches
   the last resolved target and falls back to a lookup on a miss.
 
-`sealed` matters because it lets the JIT prove there is no override and **devirtualise** —
+`sealed` matters because it lets the JIT prove there is no override and **devirtualise** -
 turning a virtual call back into a direct call it can then inline.
 
 ## Key Insight
@@ -45,7 +45,7 @@ Console.WriteLine(b.Area());                   // virtual → Derived.Area
 Console.WriteLine(i.Area());                   // interface → Derived.Area
 Console.WriteLine(b.GetType().Name);           // method table identity
 
-// Hiding is NOT overriding — resolved from the static type.
+// Hiding is NOT overriding - resolved from the static type.
 Console.WriteLine(Describe(new Cat()));
 Console.WriteLine(((Animal)new Cat()).Speak());
 
@@ -79,7 +79,7 @@ Derived
 ```
 
 Both virtual and interface calls land on `Derived.Area`. But `Describe` prints `...`,
-because `Speak` is not virtual — `new` created a *second, unrelated* method and the
+because `Speak` is not virtual, `new` created a *second, unrelated* method and the
 compiler picked the one matching the parameter's declared type. Only the object's method
 table can override; hiding is a compile-time trick.
 
@@ -97,12 +97,12 @@ table can override; hiding is a compile-time trick.
 
 Interface dispatch in CoreCLR uses **virtual stub dispatch**. Each call site starts at a
 generic resolver; on the first call it resolves the target and rewrites itself into a
-*monomorphic* stub — "if the method table is X, jump straight to Y." A site that only ever
+*monomorphic* stub: "if the method table is X, jump straight to Y." A site that only ever
 sees one implementing type is therefore nearly as cheap as a virtual call. A site that sees
 many types thrashes the stub and degrades to a hash lookup. This is why an interface used
 polymorphically in a hot loop can measure noticeably slower than the same code with one
 concrete type, and why "extract an interface for testability" is occasionally a real
-micro-cost in the tightest paths — and almost never one worth worrying about elsewhere.
+micro-cost in the tightest paths, and almost never one worth worrying about elsewhere.
 
 Devirtualisation is the JIT's biggest lever here. It applies when the type is `sealed`, when
 the method is `sealed override`, when the JIT can see the exact allocation

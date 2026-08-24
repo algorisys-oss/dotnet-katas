@@ -17,13 +17,13 @@ when the delegate runs.
 - **`TaskScheduler.Default`** is the thread pool. This is what `Task.Run` always uses.
 - **A synchronization-context scheduler** (from `TaskScheduler.FromCurrentSynchronizationContext()`)
   posts work to a UI message loop.
-- **Custom schedulers** can enforce ordering, a concurrency limit, or thread affinity —
+- **Custom schedulers** can enforce ordering, a concurrency limit, or thread affinity -
   `ConcurrentExclusiveSchedulerPair` is the useful built-in one.
 
 `Task.Run(f)` is shorthand for
 `Task.Factory.StartNew(f, CancellationToken.None, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default)`.
 Every one of those defaults is a deliberate correction of a `StartNew` default that turns
-out to be wrong more often than right — which is why the guidance is simply: **use
+out to be wrong more often than right, which is why the guidance is simply: **use
 `Task.Run`; use `StartNew` only for `LongRunning`.**
 
 ## Key Insight
@@ -75,7 +75,7 @@ exclusive order: 0,1,2,3,4
 ```
 
 `StartNew` handed back a `Task<Task<int>>`. Awaiting it once gives you the *inner task*, not
-the result — which means `await bad` completes in microseconds, before the delay has run. In
+the result, which means `await bad` completes in microseconds, before the delay has run. In
 real code that reads as "my async work never happened".
 
 ## Challenge
@@ -83,7 +83,7 @@ real code that reads as "my async work never happened".
 1. Await `bad` directly (without `Unwrap`) and print the elapsed time. Confirm it returns
    long before 100 ms.
 2. Start a task with `TaskCreationOptions.AttachedToParent` inside another `StartNew`. Show
-   that the parent does not complete until the child does — then show `Task.Run` refusing to
+   that the parent does not complete until the child does. Then show `Task.Run` refusing to
    participate because of `DenyChildAttach`.
 3. Use `pair.ConcurrentScheduler` instead. Do the five items still complete in order? What
    guarantee does the exclusive side actually give you?
@@ -93,16 +93,16 @@ real code that reads as "my async work never happened".
 `ConcurrentExclusiveSchedulerPair` is a reader/writer lock expressed as a scheduler. Work on
 the concurrent side runs in parallel with other concurrent work; work on the exclusive side
 runs alone. Constructed with a `maxConcurrencyLevel`, it also becomes a clean way to cap
-parallelism for a subsystem — a throttle you can hand to a component rather than a
+parallelism for a subsystem. A throttle you can hand to a component rather than a
 semaphore every caller must remember to take.
 
 `TaskCreationOptions.LongRunning` is a *hint* that the default scheduler implements by
 creating a dedicated thread rather than borrowing a pool one. Use it for anything that runs
-for the life of the process — a consumer loop, a poller. Do not use it for "this takes 200
+for the life of the process. A consumer loop, a poller. Do not use it for "this takes 200
 ms"; you would be paying thread-creation cost to avoid a queue hop.
 
 The `Task<Task>` hazard generalises. Any API taking an `Action` that you hand an async lambda
-turns it into `async void` — the lambda is bound to `Action`, so nobody holds the resulting
+turns it into `async void`. The lambda is bound to `Action`, so nobody holds the resulting
 Task, exceptions have nowhere to go, and completion is unobservable. Watch for it with
 `Timer`, event handlers, `Parallel.ForEach`, and anything taking `Action<T>`.
 

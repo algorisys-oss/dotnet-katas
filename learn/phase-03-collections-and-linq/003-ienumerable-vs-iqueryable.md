@@ -17,7 +17,7 @@ different things.
 - `Enumerable.Where(this IEnumerable<T>, Func<T,bool>)` takes a **compiled delegate**. It
   runs in your process, on objects already in memory.
 - `Queryable.Where(this IQueryable<T>, Expression<Func<T,bool>>)` takes an **expression
-  tree** — data describing your lambda. The provider walks that tree and translates it to
+  tree**, data describing your lambda. The provider walks that tree and translates it to
   SQL.
 
 Overload resolution picks between them purely on the **static type** of the source. So the
@@ -36,12 +36,12 @@ already fetched.
 ```csharp
 using System.Linq.Expressions;
 
-// The compiler chooses based on the parameter type — same lambda, different meaning.
+// The compiler chooses based on the parameter type - same lambda, different meaning.
 Func<int, bool>             compiled = n => n > 5;
 Expression<Func<int, bool>> tree     = n => n > 5;
 
 Console.WriteLine($"compiled: {compiled.GetType().Name}");
-Console.WriteLine($"tree    : {tree.Body.NodeType} — {tree.Body}");
+Console.WriteLine($"tree    : {tree.Body.NodeType} - {tree.Body}");
 Console.WriteLine($"left    : {((BinaryExpression)tree.Body).Left.NodeType}");
 Console.WriteLine($"right   : {((BinaryExpression)tree.Body).Right}");
 
@@ -60,7 +60,7 @@ Console.WriteLine(string.Join(",", e.Where(n => n > 5)));
 
 ```
 compiled: Func`2
-tree    : GreaterThan — (n > 5)
+tree    : GreaterThan - (n > 5)
 left    : Parameter
 right   : 5
 invoke tree: True
@@ -85,15 +85,15 @@ solely by the target type.
 
 ## Deep Dive
 
-EF Core's shift in version 3.0 — from silently evaluating untranslatable predicates on the
-client to throwing — is one of the most valuable breaking changes the framework has made.
+EF Core's shift in version 3.0, from silently evaluating untranslatable predicates on the
+client to throwing, is one of the most valuable breaking changes the framework has made.
 The old behaviour turned `Where(o => o.Total > 100)` into "fetch the entire table, then
 filter in memory" whenever the provider could not translate something, and it did so
 without a warning. The symptom was a query that was fine in dev with 50 rows and took the
 site down at 50 million.
 
 The remaining trap is **`AsEnumerable()` used to make an error go away**. It works,
-compiles, and moves the filter to the client. Use it deliberately and late — after the
+compiles, and moves the filter to the client. Use it deliberately and late, after the
 `Where` clauses that must be translated, when you genuinely need in-memory-only logic such
 as calling a local function on a small, already-filtered result set.
 

@@ -18,7 +18,7 @@ everything is done.
 
 Three things decide whether you get a speedup:
 
-- **Work per item.** The per-item overhead is real — a delegate invocation, partition
+- **Work per item.** The per-item overhead is real. A delegate invocation, partition
   bookkeeping, occasional synchronisation. Below roughly a microsecond of work per item, that
   overhead dominates and the parallel version loses.
 - **Shared state.** If every iteration touches a shared variable, you have serialised the
@@ -53,7 +53,7 @@ double serial = 0;
 foreach (var x in data) serial += Heavy(x);
 Console.WriteLine($"serial                  : {sw.ElapsedMilliseconds,5} ms  sum={serial:F0}");
 
-// WRONG: shared accumulator, guarded — correct but serialised.
+// WRONG: shared accumulator, guarded - correct but serialised.
 sw.Restart();
 double shared = 0;
 var gate = new object();
@@ -71,7 +71,7 @@ Parallel.ForEach(
 );
 Console.WriteLine($"parallel + thread-local : {sw.ElapsedMilliseconds,5} ms  sum={aggregated:F0}");
 
-// Too little work per item — parallel loses.
+// Too little work per item - parallel loses.
 sw.Restart();
 var trivial = 0L;
 foreach (var x in data) trivial += x;
@@ -99,7 +99,7 @@ trivial parallel        :    16 ms
 cores: 12
 ```
 
-The locked version is **five times slower than plain serial code** — every one of two
+The locked version is **five times slower than plain serial code**. Every one of two
 million iterations contends for the same lock, so twelve cores spend their time queueing.
 The thread-local version, doing identical work, is around 20× faster than the locked one and
 several times faster than serial. And the trivial loop is slower in parallel, because
@@ -118,13 +118,13 @@ several times faster than serial. And the trivial loop is slower in parallel, be
 
 **`ParallelLoopState` gives you early exit**, and the two methods differ in a way that
 matters. `state.Break()` means "stop, but finish every iteration with an index lower than
-this one" — it preserves sequential semantics, so the result matches what a serial loop would
+this one". It preserves sequential semantics, so the result matches what a serial loop would
 have produced. `state.Stop()` means "stop as soon as possible", which is faster but gives no
 guarantee about which iterations ran. Use `Break` for "find the first match", `Stop` for "any
 match will do".
 
 **Exceptions** from the body are collected and thrown as an `AggregateException` after the
-loop finishes — the loop does not abandon in-flight partitions. So a throw does not stop the
+loop finishes. The loop does not abandon in-flight partitions. So a throw does not stop the
 other seven cores immediately; expect more iterations to have run than you would guess.
 
 **`Parallel.ForEachAsync`** (.NET 6+) is the async-shaped sibling, and it is the right answer

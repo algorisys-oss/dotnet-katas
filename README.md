@@ -3,7 +3,7 @@
 Two learning tracks over C# and the .NET runtime, served by one **Blazor Server** site
 (`src/Katas.Web`). The landing page offers both.
 
-## 1. Core & Advanced — `learn/`
+## 1. Core & Advanced: `learn/`
 
 An ordered ladder of **12 phases / 48 katas**, from what the CLR does with your IL up to
 lock-free concurrency, with the threading, async, and parallelism phases covered in depth.
@@ -14,9 +14,9 @@ a console app, the **Expected Output** it produces, plus **Challenge**, **Deep D
 **Common Mistakes**.
 
 Where runtime behaviour is the point, the kata embeds an **interactive visualizer** you step
-through — the thread pool starving under `.Result`, the state machine an `await` compiles
+through. The thread pool starving under `.Result`, the state machine an `await` compiles
 into, a race condition losing an increment, store buffers reordering your writes, a bounded
-channel applying backpressure. Twenty-two of them, written as Blazor components — including a step-through flow diagram
+channel applying backpressure. Twenty-two of them, written as Blazor components, including a step-through flow diagram
 of what `await` compiles into, and the thread lifecycle with its one-way doors.
 
 | Phase | | Phase | |
@@ -28,18 +28,18 @@ of what `await` compiles into, and the thread lifecycle with its one-way doors.
 | 04 | Memory, Spans & the GC | 10 | Concurrent Collections & Channels |
 | 05 | Threads & the Thread Pool | 11 | Diagnostics & Performance |
 
-## 2. Interview Katas — `katas/`
+## 2. Interview Katas: `katas/`
 
 Interview-oriented .NET katas sourced from real technical interview questions asked at top
 product and service companies (Microsoft, Amazon, Razorpay, Flipkart, Swiggy, Zomato, Paytm,
-Infosys, TCS, and others — India and abroad). The question it answers is *"what would I say
+Infosys, TCS, and others, India and abroad). The question it answers is *"what would I say
 on the spot?"*
 
 Each kata:
 
 - **Framed** as an interview-style problem (often paraphrased from a reported round).
 - **Solved** with an idiomatic, production-quality C# reference implementation.
-- **Explained** technically — what the compiler, CLR, or framework actually does.
+- **Explained** technically, what the compiler, CLR, or framework actually does.
 - **Compared** against alternatives, with tradeoffs, follow-up questions, and common mistakes.
 
 The site filters this catalog by topic / difficulty / company / tag / **skill tier**, and runs
@@ -49,7 +49,7 @@ each kata's xUnit test suite on demand via a sandboxed `dotnet test` process.
 
 | Route | |
 |---|---|
-| `/` | landing page — pick a track |
+| `/` | landing page: pick a track |
 | `/learn` | Core & Advanced index |
 | `/learn/<phase>/<slug>` | a Core & Advanced kata |
 | `/interview` | Interview Katas overview + skill tiers |
@@ -67,12 +67,12 @@ dotnet-katas/
 │   └── Katas.Web/          Blazor Server site
 ├── tests/
 │   └── Katas.Web.Tests/    catalog loader + content integrity tests
-├── learn/                  CONTENT — Core & Advanced track (markdown only)
+├── learn/                  CONTENT - Core & Advanced track (markdown only)
 │   ├── phase-00-the-dotnet-runtime/
 │   ├── phase-01-the-type-system/
 │   ├── …
 │   └── phase-11-diagnostics-and-perf/
-├── katas/                  CONTENT — Interview Katas, one folder per kata
+├── katas/                  CONTENT - Interview Katas, one folder per kata
 │   ├── core/               C# / CLR / async / LINQ / collections / GC / reflection
 │   ├── web-api/            ASP.NET Core middleware, DI, auth, caching, errors, rate-limit
 │   ├── data/               EF Core change tracking, transactions, migrations, Dapper
@@ -101,10 +101,10 @@ The home page groups katas by experience tier. Each tier card filters the catalo
 
 | Tier | Years | Focus |
 |---|---|---|
-| 🟢 Beginner / Fresher | 0–2 | Syntax, OOP, collections, basic .NET, exception handling, basic SQL |
-| 🟡 Junior / Early Mid | 2–4 | ASP.NET Core, EF Core, DI, async/await, REST, unit testing |
-| 🟠 Mid / Senior Developer | 4–7 | Advanced LINQ, GC, multithreading, caching, design patterns, security |
-| 🔵 Senior / Lead Engineer | 7–10 | System design, microservices, message queues, distributed systems |
+| 🟢 Beginner / Fresher | 0-2 | Syntax, OOP, collections, basic .NET, exception handling, basic SQL |
+| 🟡 Junior / Early Mid | 2-4 | ASP.NET Core, EF Core, DI, async/await, REST, unit testing |
+| 🟠 Mid / Senior Developer | 4-7 | Advanced LINQ, GC, multithreading, caching, design patterns, security |
+| 🔵 Senior / Lead Engineer | 7-10 | System design, microservices, message queues, distributed systems |
 | 🔴 Architect / Principal | 10+ | DDD, multi-tenant SaaS, cloud architecture, performance at scale |
 
 ## Quickstart
@@ -129,7 +129,7 @@ dotnet watch --project src/Katas.Web run
 
 ## Adding a kata
 
-See [CLAUDE.md](CLAUDE.md) for the authoring guide and voice — it has a separate contract
+See [CLAUDE.md](CLAUDE.md) for the authoring guide and voice. It has a separate contract
 per track.
 
 ### Core & Advanced (`learn/`)

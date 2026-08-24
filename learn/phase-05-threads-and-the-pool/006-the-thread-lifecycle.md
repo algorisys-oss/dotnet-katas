@@ -26,12 +26,12 @@ Three rules follow, and each one is a trap:
 
 - **`Start()` is one-shot.** A `Thread` object is not reusable. Calling `Start()` on a
   Stopped thread throws `ThreadStateException`. If you want to run again, create another
-  thread — which is the entire argument for the pool.
+  thread, which is the entire argument for the pool.
 - **`Join()` blocks the caller** until the thread reaches Stopped. `Join(timeout)` returns
   `false` instead of waiting forever, which is the version you almost always want.
 - **There is no way to stop a thread from outside.** `Thread.Abort` was removed in .NET
   Core: it could interrupt anywhere, including mid-`finally`, leaving locks held and state
-  torn. The only correct shutdown is **cooperative** — the thread checks a flag or a token.
+  torn. The only correct shutdown is **cooperative**. The thread checks a flag or a token.
 
 `Thread.Interrupt()` is the one middle ground. It does not stop running code; it makes the
 thread throw `ThreadInterruptedException` *the next time it blocks* in a wait. Useful for
@@ -57,7 +57,7 @@ Thread.Sleep(20);
 Console.WriteLine($"while asleep : {t.ThreadState}, IsAlive={t.IsAlive}");
 t.Join();
 Console.WriteLine($"after Join   : {t.ThreadState}, IsAlive={t.IsAlive}");
-try { t.Start(); } catch (ThreadStateException) { Console.WriteLine("re-Start()   : ThreadStateException — threads are not reusable"); }
+try { t.Start(); } catch (ThreadStateException) { Console.WriteLine("re-Start()   : ThreadStateException - threads are not reusable"); }
 
 // 2. Join with a timeout: the version that cannot hang you.
 var slow = new Thread(() => Thread.Sleep(2000)) { IsBackground = true };
@@ -65,7 +65,7 @@ slow.Start();
 var sw = Stopwatch.StartNew();
 Console.WriteLine($"\nJoin(200ms) returned {slow.Join(200)} after {sw.ElapsedMilliseconds} ms");
 
-// 3. Cooperative shutdown — the only kind there is.
+// 3. Cooperative shutdown - the only kind there is.
 using var cts = new CancellationTokenSource();
 var processed = 0;
 var worker = new Thread(() =>
@@ -100,7 +100,7 @@ Console.WriteLine($"a pool thread is background: {await Task.Run(() => Thread.Cu
 before Start : Background, Unstarted, IsAlive=False
 while asleep : Background, WaitSleepJoin, IsAlive=True
 after Join   : Stopped, IsAlive=False
-re-Start()   : ThreadStateException — threads are not reusable
+re-Start()   : ThreadStateException - threads are not reusable
 
 Join(200ms) returned False after 200 ms
 worker saw the flag and returned after 485 iterations
@@ -111,12 +111,12 @@ this thread is background: False
 a pool thread is background: True
 ```
 
-Note that `ThreadState` reports `Background, WaitSleepJoin` — it is a `[Flags]` enum, so
+Note that `ThreadState` reports `Background, WaitSleepJoin`. It is a `[Flags]` enum, so
 `Background` is ORed into whatever the thread is doing. `Running` is not a flag at all; it is
 the *absence* of the others.
 
 The two lines that matter most are the last pair. `Join(200)` returned **`false`** rather
-than waiting out the full two seconds — that is the overload that cannot hang your shutdown.
+than waiting out the full two seconds. That is the overload that cannot hang your shutdown.
 And the cooperative worker stopped because it *chose* to, on its next loop iteration, after
 485 iterations of noticing nothing was wrong.
 
@@ -137,7 +137,7 @@ And the cooperative worker stopped because it *chose* to, on its next loop itera
 **`ThreadState` is a `[Flags]` enum and it lies a little.** `Running` is the absence of other
 flags rather than a positive state, and `Background` is ORed in, so a background thread
 parked in a sleep reports `WaitSleepJoin, Background`. It is a diagnostic aid, not something
-to branch on — by the time you read it, it may have changed. This is why there is no
+to branch on, by the time you read it, it may have changed. This is why there is no
 `if (t.ThreadState == Running)` pattern worth writing.
 
 **`Join()` is a blocking wait**, so everything from the thread-pool kata applies: never
@@ -149,7 +149,7 @@ waiting without holding a thread.
 `CancellationToken` the loop checks, a *blocking* wait that the token can break
 (`token.WaitHandle.WaitOne(interval)` rather than `Thread.Sleep(interval)`), and a bounded
 `Join(timeout)` at the end so a wedged worker cannot block process exit forever. Log and
-move on if the join times out — a thread you cannot stop is a bug to fix, not a reason to
+move on if the join times out. A thread you cannot stop is a bug to fix, not a reason to
 hang.
 
 **Thread names** cost nothing and pay for themselves the first time you open a dump.
@@ -159,7 +159,7 @@ labelled one.
 ## Common Mistakes
 
 - **Reusing a `Thread` object.** `Start()` works exactly once; the second call throws.
-- **`Thread.Abort`.** Removed in .NET Core, and it was never safe — it could fire inside a
+- **`Thread.Abort`.** Removed in .NET Core, and it was never safe. It could fire inside a
   `finally` and leave locks held.
 - **`Join()` with no timeout in shutdown code.** One stuck worker and your process never
   exits.

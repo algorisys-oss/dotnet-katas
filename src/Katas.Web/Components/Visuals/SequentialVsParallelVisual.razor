@@ -9,7 +9,7 @@
 
         <div class="vz-gantt">
             <div class="vz-gantt-block">
-                <span class="vz-label">Sequential — <code>await</code> each in turn</span>
+                <span class="vz-label">Sequential, <code>await</code> each in turn</span>
                 @foreach (var (bar, i) in Sequential.Select((b, i) => (b, i)))
                 {
                     <div class="vz-bar-row">
@@ -24,7 +24,7 @@
             </div>
 
             <div class="vz-gantt-block">
-                <span class="vz-label">Concurrent — start all, then <code>await Task.WhenAll</code></span>
+                <span class="vz-label">Concurrent, start all, then <code>await Task.WhenAll</code></span>
                 @foreach (var (bar, i) in Parallel.Select((b, i) => (b, i)))
                 {
                     <div class="vz-bar-row">
@@ -45,7 +45,7 @@
 
 @code {
     private const string Caption =
-        "Neither version uses more than one thread — both are idle while the network works. "
+        "Neither version uses more than one thread. Both are idle while the network works. "
         + "The win comes from overlapping the waits, not from adding CPU.";
 
     private record Bar(string Name, int Start, int Width);
@@ -77,7 +77,7 @@
     private static readonly string[] Notes =
     {
         "Four calls that do not depend on each other. Nothing has started yet.",
-        "After 300 ms the sequential version has finished exactly one call. The concurrent version has finished all four — it started them all before awaiting any of them.",
+        "After 300 ms the sequential version has finished exactly one call. The concurrent version has finished all four. It started them all before awaiting any of them.",
         "The sequential version is on its second call. Each await stops the method until that one call returns, so the waits stack end to end.",
         "Third call. The cost is 4 × latency, and it grows linearly with every call you add.",
         "1200 ms versus 300 ms for the same work. The rule: await immediately only when the next call needs this call's result. Otherwise collect the Tasks and WhenAll them."

@@ -20,7 +20,7 @@ crash, just a number that is wrong by an amount that varies with load.
 
 **Atomic** means indivisible: no other thread can observe an intermediate state. The CLR
 guarantees that reads and writes of types up to the native word size (`int`, `bool`,
-`float`, references — and `long`/`double` on 64-bit) are atomic *individually*. It guarantees
+`float`, references, and `long`/`double` on 64-bit) are atomic *individually*. It guarantees
 nothing about combining them.
 
 `Interlocked` provides genuinely atomic read-modify-write operations, implemented as a single
@@ -30,7 +30,7 @@ CPU instruction with a `lock` prefix: `Increment`, `Decrement`, `Add`, `Exchange
 ## Key Insight
 
 > Individual reads and writes are atomic. `x++`, `x += n`, and `if (x == null) x = new()` are
-> not — they are two or three operations with a window in between.
+> not. They are two or three operations with a window in between.
 
 :::visual race-condition
 
@@ -80,17 +80,17 @@ thread-local :  1,600,000      4 ms
 CAS: previous=10, now=99
 ```
 
-Look at the numbers together. `plain++` lost roughly **half** its increments — and it was
+Look at the numbers together. `plain++` lost roughly **half** its increments, and it was
 among the fastest, which is exactly why the bug survives casual benchmarking. `Interlocked`
 is correct at a few times the cost; `lock` is correct at several times that again. And
 **partitioning into thread-locals and combining once is both correct and the fastest of
-all** — by an order of magnitude — because it removes the sharing instead of synchronising
+all**, by an order of magnitude, because it removes the sharing instead of synchronising
 it. Your exact multipliers will differ; the ordering will not.
 
 ## Challenge
 
 1. Run the `plain++` case ten times and record the results. Then run it with
-   `MaxDegreeOfParallelism = 1`. Correct every time — explain why single-threaded testing
+   `MaxDegreeOfParallelism = 1`. Correct every time, explain why single-threaded testing
    cannot find this class of bug.
 2. Implement a lock-free `Max` with `CompareExchange` in a retry loop:
    read, compute, CAS, retry on failure. Prove it under contention.
@@ -101,7 +101,7 @@ it. Your exact multipliers will differ; the ordering will not.
 
 `Interlocked.CompareExchange(ref location, newValue, comparand)` is the universal primitive:
 "if `location` still equals `comparand`, set it to `newValue`; return whatever was there."
-Every lock-free algorithm is a loop around it —
+Every lock-free algorithm is a loop around it -
 
 ```csharp
 int current, updated;

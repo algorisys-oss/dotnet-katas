@@ -45,22 +45,22 @@
 
     private static readonly Stage[] Stages =
     {
-        new("build time", "C# compiler", "Program.cs", "parses, binds, checks types — optimises almost nothing"),
+        new("build time", "C# compiler", "Program.cs", "parses, binds, checks types, optimises almost nothing"),
         new("build time", "IL + metadata", "MyApp.dll", "stack-based bytecode, portable across CPU and OS"),
-        new("first call", "JIT — tier 0", "machine code", "compiles fast, optimises little; startup is quick"),
-        new("~30 calls", "JIT — tier 1", "machine code", "inlining, loop hoisting, vectorisation")
+        new("first call", "JIT, tier 0", "machine code", "compiles fast, optimises little; startup is quick"),
+        new("~30 calls", "JIT, tier 1", "machine code", "inlining, loop hoisting, vectorisation")
     };
 
     private record Frame(int Active, int[] Done, string Calls, string Executing, string? Verdict, string VerdictKind);
 
     private static readonly Frame[] Frames =
     {
-        new(0, Array.Empty<int>(), "—", "nothing — not built yet", null, ""),
-        new(1, new[] { 0 }, "—", "nothing — the DLL cannot run on its own", 
+        new(0, Array.Empty<int>(), ", ", "nothing. Not built yet", null, ""),
+        new(1, new[] { 0 }, ", ", "nothing. The DLL cannot run on its own", 
             "The .dll is not machine code. Ship it to Windows x64 or ARM Linux and the same bytes work, because the second compile has not happened yet.", "info"),
         new(2, new[] { 0, 1 }, "1", "tier-0 code",
             "The very first call pays for compilation before a single instruction of your method runs. This is what a cold benchmark measures.", "bad"),
-        new(2, new[] { 0, 1 }, "2 – 29", "tier-0 code",
+        new(2, new[] { 0, 1 }, "2 - 29", "tier-0 code",
             "Subsequent calls jump straight to the compiled code. Already much faster than call one.", "good"),
         new(3, new[] { 0, 1, 2 }, "30+", "tier-1 code",
             "A call counter crosses its threshold and a background thread recompiles the method with full optimisation. The call site is patched to the new code.", "good"),
@@ -71,10 +71,10 @@
     private static readonly string[] Notes =
     {
         "You write C#. Nothing has been compiled yet.",
-        "csc produces IL plus metadata describing every type and signature. It does very little optimisation — constant folding, inlining, and dead-code elimination are all deferred to the second compile.",
+        "csc produces IL plus metadata describing every type and signature. It does very little optimisation, constant folding, inlining, and dead-code elimination are all deferred to the second compile.",
         "The first time a method is CALLED, the JIT compiles that one method for the actual CPU it is running on. Nothing is compiled ahead of it, and nothing that is never called is compiled at all.",
         "Tier 0 favours compile speed over code quality. The call site now jumps directly to the compiled body, so the JIT cost is paid exactly once.",
-        "Once the method proves it is hot, it is recompiled at tier 1 with real optimisation — including instructions your build machine may not even have had, because this compile happens on the machine that will run.",
+        "Once the method proves it is hot, it is recompiled at tier 1 with real optimisation, including instructions your build machine may not even have had, because this compile happens on the machine that will run.",
         "OSR closes the last gap. Without it, a method containing a ten-second loop would be stuck in tier-0 code forever, because it never returns to be re-entered."
     };
 }

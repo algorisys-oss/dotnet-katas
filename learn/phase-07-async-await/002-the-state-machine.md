@@ -14,7 +14,7 @@ estimated_minutes: 15
 `async` is not a runtime feature. The compiler rewrites your method into a **struct**
 implementing `IAsyncStateMachine`, with:
 
-- an `int` **state field** — `-1` while running, `-2` when done, and `0, 1, 2…` naming each
+- an `int` **state field**, `-1` while running, `-2` when done, and `0, 1, 2…` naming each
   suspension point;
 - an **`AsyncTaskMethodBuilder<T>`** that owns the returned Task;
 - an **awaiter field** per await site;
@@ -22,8 +22,8 @@ implementing `IAsyncStateMachine`, with:
   stack frame will be gone);
 - a `MoveNext()` method containing your whole body inside a `switch` on the state.
 
-Your original method becomes a stub: allocate the struct, call `builder.Start(ref sm)` —
-which calls `MoveNext()` synchronously — and return `builder.Task`.
+Your original method becomes a stub: allocate the struct, call `builder.Start(ref sm)` -
+which calls `MoveNext()` synchronously, and return `builder.Task`.
 
 `MoveNext()` is then called once per resumption. Each call runs from the last suspension
 point to the next one, and returns.
@@ -91,15 +91,15 @@ async method  : 2,818,160 bytes
 ```
 
 Every element of the concept is visible: the state field, the builder, the hoisted `local`,
-and one awaiter field per await site — two here, because the two awaits have different
+and one awaiter field per await site. Two here, because the two awaits have different
 awaiter types. The parameter `seed` became a field too: parameters are hoisted exactly like
 locals. (Add a field to `Demo` and read it after the first `await`, and a `<>4__this` field
-appears as well — the compiler only captures `this` when the body needs it.)
+appears as well. The compiler only captures `this` when the body needs it.)
 
 ## Challenge
 
 1. Add a third `await` and re-run. Exactly one field appears. Then make two awaits use the
-   *same* awaiter type — does the compiler add one field or two? What does it reuse?
+   *same* awaiter type, does the compiler add one field or two? What does it reuse?
 2. Declare a local *after* the last `await` and use it only there. Is it hoisted? Explain in
    terms of what has to survive.
 3. Wrap the awaits in a `try/finally` and inspect the fields again. Where did the compiler
@@ -108,7 +108,7 @@ appears as well — the compiler only captures `this` when the body needs it.)
 ## Deep Dive
 
 **The struct-then-box design is the key optimisation.** The state machine is a struct, so a
-method that completes synchronously — every `await` hits its fast path — never allocates it
+method that completes synchronously. Every `await` hits its fast path, never allocates it
 on the heap at all. It lives in the caller's frame and dies there. Only when an `await`
 genuinely suspends does `AwaitUnsafeOnCompleted` box the struct so it can outlive the frame.
 Async methods that usually complete synchronously are therefore nearly free.
@@ -116,11 +116,11 @@ Async methods that usually complete synchronously are therefore nearly free.
 `ExecutionContext` is captured at each suspension and restored before `MoveNext` resumes,
 which is what carries `AsyncLocal` values, the ambient `Activity`, and impersonation across
 awaits. If a `SynchronizationContext` is present, the awaiter also captures it and posts the
-continuation there — the subject of the next kata.
+continuation there. The subject of the next kata.
 
 You can read all of it yourself: build in Release and open the assembly in
 [sharplab.io](https://sharplab.io) or ILSpy with "decompile async methods" turned off. The
-generated `MoveNext` is only about forty lines and repays reading once — every async
+generated `MoveNext` is only about forty lines and repays reading once. Every async
 behaviour you will ever debug is visible in it.
 
 ## Common Mistakes

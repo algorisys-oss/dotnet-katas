@@ -19,11 +19,11 @@ That is all. There is no thread inside a `Task`.
 
 Two different kinds of Task look identical from the outside:
 
-- **Delegate tasks** — `Task.Run(() => Work())`. There is a delegate, and it will be queued
+- **Delegate tasks:** `Task.Run(() => Work())`. There is a delegate, and it will be queued
   to the thread pool and executed by a worker.
-- **Promise tasks** — what `HttpClient.GetAsync` returns. There is *no* delegate and nothing
-  to schedule. The Task is a handle that some external completion source — an I/O completion
-  port, a timer, another thread — will complete later.
+- **Promise tasks:** what `HttpClient.GetAsync` returns. There is *no* delegate and nothing
+  to schedule. The Task is a handle that some external completion source. An I/O completion
+  port, a timer, another thread, will complete later.
 
 `Task.Delay(1000)` does not occupy a thread for a second; it arms a timer that completes a
 promise task. `Task.CompletedTask` is a singleton that is already done.
@@ -57,7 +57,7 @@ Console.WriteLine($"CompletedTask  : {Task.CompletedTask.Status}");
 Console.WriteLine($"FromResult     : {await Task.FromResult(7)}");
 Console.WriteLine($"same instance? : {ReferenceEquals(Task.CompletedTask, Task.CompletedTask)}");
 
-// 10,000 timer-backed tasks — count the threads.
+// 10,000 timer-backed tasks - count the threads.
 var sw = Stopwatch.StartNew();
 await Task.WhenAll(Enumerable.Range(0, 10_000).Select(_ => Task.Delay(100)));
 Console.WriteLine($"10,000 delays  : {sw.ElapsedMilliseconds} ms on {ThreadPool.ThreadCount} threads");
@@ -86,7 +86,7 @@ No thread waited for any of them; ten thousand timer registrations did.
    that shape.
 2. Call `tcs.SetResult` twice. What happens? Now use `TrySetResult`. When does that
    distinction matter in real code?
-3. `Task.Run(() => Task.Delay(1000))` returns `Task<Task>`. Await it and time it — it returns
+3. `Task.Run(() => Task.Delay(1000))` returns `Task<Task>`. Await it and time it. It returns
    almost immediately. Explain, then fix it two ways (`Task.Run` with an async lambda, and
    `.Unwrap()`).
 
@@ -99,13 +99,13 @@ return `tcs.Task`.
 
 There is one mandatory flag. By default, continuations attached to the TCS's task may run
 **synchronously on the thread that calls `SetResult`**. If that thread is a device callback,
-a lock holder, or a UI message pump, arbitrary user code now runs there — and can deadlock
+a lock holder, or a UI message pump, arbitrary user code now runs there, and can deadlock
 it. Always construct with `TaskCreationOptions.RunContinuationsAsynchronously` unless you
 have a specific reason not to.
 
 `Task.Status` is worth reading once. `WaitingForActivation` is the normal state of a promise
 task; `WaitingToRun` means it is queued to a scheduler; `Created` means someone used the
-`Task` constructor and has not called `Start` — which is a pattern you should never use, as
+`Task` constructor and has not called `Start`, which is a pattern you should never use, as
 `Task.Run` covers every legitimate case.
 
 ## Common Mistakes

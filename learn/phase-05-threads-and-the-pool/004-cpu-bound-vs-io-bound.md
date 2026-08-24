@@ -14,7 +14,7 @@ estimated_minutes: 13
 There are exactly two kinds of slow, and they want opposite treatment.
 
 **CPU-bound** work needs a core. Hashing, parsing, image resizing, sorting a million rows.
-The only way to finish sooner is to use more cores — `Parallel.For`, PLINQ, or `Task.Run`.
+The only way to finish sooner is to use more cores, `Parallel.For`, PLINQ, or `Task.Run`.
 Scaling stops dead at `Environment.ProcessorCount`.
 
 **I/O-bound** work needs *nothing*. A disk read or an HTTP call is performed by the device
@@ -24,9 +24,9 @@ and one thread can carry hundreds of in-flight operations.
 
 Get these backwards and you produce the two classic anti-patterns:
 
-- **`Task.Run(() => SomethingAsync())`** — burns a pool thread to start work that was already
+- **`Task.Run(() => SomethingAsync())`:** burns a pool thread to start work that was already
   going to be threadless.
-- **A synchronous CPU-bound loop inside an async method** — blocks a pool thread for seconds
+- **A synchronous CPU-bound loop inside an async method:** blocks a pool thread for seconds
   while pretending to be async, and no `await` in the method makes it any less blocking.
 
 ## Key Insight
@@ -86,7 +86,7 @@ IO concurrent  :   205 ms   (threads: 12)
 500 concurrent :   202 ms   (threads: 12)
 ```
 
-The CPU case got several times faster and is bounded by core count — 800 threads would not
+The CPU case got several times faster and is bounded by core count, 800 threads would not
 help it at all. The I/O case ran **500 concurrent operations on about a dozen threads**, in
 the same wall time as 8 of them. Nothing was waiting; the kernel was. That is the whole
 argument for async: concurrency without threads.
@@ -110,17 +110,17 @@ The honest signature question: **should a CPU-bound method be async?** No. A lib
 that does 50 ms of computation should be synchronous and let the *caller* decide whether to
 `Task.Run` it. Wrapping it internally forces an allocation and a thread hop on every caller,
 including ones that were happy to block. The guideline from the BCL team is "don't expose an
-async wrapper over sync work" — and its mirror, "don't expose a sync wrapper over async
+async wrapper over sync work", and its mirror, "don't expose a sync wrapper over async
 work", which is the sync-over-async deadlock from the previous kata.
 
 `Task.Run` in a **desktop UI** app is different and legitimate: there the goal is to get work
 *off the UI thread* so the window keeps painting, and the pool thread it consumes is exactly
-what you wanted to spend. In a **server** app there is no privileged thread to protect —
-every thread is already a pool thread — so `Task.Run` just moves work sideways at the cost
+what you wanted to spend. In a **server** app there is no privileged thread to protect -
+every thread is already a pool thread, so `Task.Run` just moves work sideways at the cost
 of a queue hop.
 
-`ValueTask` matters here too. An async method whose result is usually already available —
-a cache hit, a buffered read — allocates a `Task` on every call for nothing. `ValueTask<T>`
+`ValueTask` matters here too. An async method whose result is usually already available -
+a cache hit, a buffered read, allocates a `Task` on every call for nothing. `ValueTask<T>`
 returns the value directly on the synchronous path and only allocates when it genuinely has
 to suspend.
 
@@ -131,5 +131,5 @@ to suspend.
   machine for a synchronous method.
 - **`Thread.Sleep` in async code.** `await Task.Delay` releases the thread; `Thread.Sleep`
   holds it.
-- **Parallelising I/O with `Parallel.ForEach`.** You get one blocked thread per item — the
+- **Parallelising I/O with `Parallel.ForEach`.** You get one blocked thread per item. The
   worst of both models. Use `Task.WhenAll`, or `Parallel.ForEachAsync` in .NET 6+.

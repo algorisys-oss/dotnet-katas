@@ -1,4 +1,4 @@
-# CLAUDE.md — dotnet-katas authoring guide
+# CLAUDE.md: dotnet-katas authoring guide
 
 This file is your contract when adding or editing katas. It defines *what a kata is here*, *how it reads*, and *how it is verified*.
 
@@ -30,7 +30,7 @@ Turn real .NET interview questions from top companies (India + abroad) into self
 ```
 katas/<topic>/<NNN-kebab-slug>/
 ├── README.md        # frontmatter + problem/solution/walkthrough/...
-├── Starter/         # optional — starter csproj the reader plays with
+├── Starter/         # optional - starter csproj the reader plays with
 ├── Solution/        # reference implementation (always present)
 └── Tests/           # xUnit tests asserting Solution behaviour
 ```
@@ -56,7 +56,7 @@ One-paragraph statement of the question the way an interviewer would frame it.
 Include concrete input/output or a small code snippet the candidate must reason about.
 
 ## Clarifying Questions
-What a strong candidate asks before writing code. 3–6 bullets.
+What a strong candidate asks before writing code. 3-6 bullets.
 
 ## Solution
 Idiomatic C#. No filler comments. If the implementation spans multiple files,
@@ -64,19 +64,19 @@ list them with their relative paths. Readers should be able to copy it into
 `Solution/` and the tests pass.
 
 ## Walkthrough
-What the compiler / CLR / framework actually does — step by step.
+What the compiler / CLR / framework actually does - step by step.
 Use IL sketches, memory diagrams (ASCII), or sequence diagrams where they help.
 Assume the reader has used the feature but has not read the spec.
 
 ## Tradeoffs
-Why this approach wins on the axes that matter here — allocations, throughput,
+Why this approach wins on the axes that matter here - allocations, throughput,
 readability, safety, testability. Be specific, not generic.
 
 ## Alternatives
-1–3 other valid approaches, each with pros/cons. If one is clearly worse, say why.
+1-3 other valid approaches, each with pros/cons. If one is clearly worse, say why.
 
 ## Follow-up Questions
-What the interviewer typically asks next. 2–4 bullets.
+What the interviewer typically asks next. 2-4 bullets.
 
 ## Common Mistakes
 Pitfalls that trip candidates up in the live interview or in production.
@@ -87,15 +87,15 @@ Pitfalls that trip candidates up in the live interview or in production.
 - **Concrete over abstract.** "An `await` compiles into a state machine with 3 resumption points" beats "await makes code asynchronous".
 - **Show the runtime.** Prefer IL sketches, assembly when relevant, GC heap layouts. Readers come here to see under the hood.
 - **No hype words.** Drop "powerful", "elegant", "leverages", "robust". State what is, not how it feels.
-- **Short.** Most katas fit in 400–700 lines of markdown + code combined. If a kata swells, split it.
+- **Short.** Most katas fit in 400-700 lines of markdown + code combined. If a kata swells, split it.
 - **Cite only when non-obvious.** Link a spec or blog post only when the point genuinely depends on it.
 
 ## Difficulty rubric
 
 | Level  | Years  | Typical depth                                                      |
 | ------ | ------ | ------------------------------------------------------------------ |
-| junior | 0–2    | Language basics, correct use of stdlib, single-file logic          |
-| mid    | 2–5    | Idiomatic patterns, common pitfalls, debugging non-trivial bugs    |
+| junior | 0-2    | Language basics, correct use of stdlib, single-file logic          |
+| mid    | 2-5    | Idiomatic patterns, common pitfalls, debugging non-trivial bugs    |
 | senior | 5+     | Runtime internals, memory/perf, design tradeoffs, concurrent code  |
 
 ## Company tag rules
@@ -107,7 +107,7 @@ Pitfalls that trip candidates up in the live interview or in production.
 
 Before committing a new kata:
 
-1. `cd katas/<topic>/<NNN-slug>` — `Solution/` and `Tests/` must both exist, and `Tests/` must reference `Solution/`.
+1. `cd katas/<topic>/<NNN-slug>`, `Solution/` and `Tests/` must both exist, and `Tests/` must reference `Solution/`.
 2. `dotnet build` at the repo root must succeed with zero warnings.
 3. `dotnet test tests/../katas/<topic>/<NNN-slug>/Tests` must pass.
 4. Open the site (`dotnet run --project src/Katas.Web`), navigate to the kata, click **Run Tests**, and confirm green output.
@@ -117,7 +117,7 @@ Before committing a new kata:
 # Core & Advanced track (`learn/`)
 
 A separate, ordered curriculum that teaches the runtime bottom-up. No `Solution/`, no
-`Tests/` — the reader pastes the experiment into a console app.
+`Tests/`. The reader pastes the experiment into a console app.
 
 ## On disk
 
@@ -132,7 +132,7 @@ learn/<phase-NN-kebab-slug>/
 - The **folder** owns the phase number. `phase-05-threads-and-the-pool` is phase 5, and the
   loader ignores any `phase:` in a kata's frontmatter.
 - Kata files must match `NNN-kebab-slug.md`. Anything else in the folder is ignored.
-- Sequence numbers must be **contiguous from 1** within a phase — a test enforces this.
+- Sequence numbers must be **contiguous from 1** within a phase. A test enforces this.
 
 ## Phase README frontmatter
 
@@ -143,7 +143,7 @@ title: "Threads & the Thread Pool"
 summary: "One line shown under the phase heading on the track index."
 ---
 
-# Phase 05 — Threads & the Thread Pool
+# Phase 05 - Threads & the Thread Pool
 
 Two or three sentences on why this rung exists and what it unlocks.
 ```
@@ -172,7 +172,7 @@ Two to four paragraphs. A small table is fine when the shape is comparative.
 :::visual thread-pool
 
 ## Experiment
-C# the reader can paste into a console app and run. Self-contained — no NuGet
+C# the reader can paste into a console app and run. Self-contained - no NuGet
 beyond the BCL, no project setup. Print things that make the point visible.
 
 ## Expected Output
@@ -180,7 +180,7 @@ A fenced block with the exact output, followed by two or three sentences on
 which line is the surprising one and why.
 
 ## Challenge
-2–3 numbered stretch tasks that change one variable and ask what happened.
+2-3 numbered stretch tasks that change one variable and ask what happened.
 
 ## Deep Dive
 Optional. The tier below: implementation detail, the BCL's own pattern,
@@ -190,7 +190,7 @@ diagnostics, spec links. Only when it genuinely adds a level.
 Bulleted. Each one names the shape and why it is wrong.
 ```
 
-Required sections — a test fails the build without them: **Concept**, **Key Insight**,
+Required sections. A test fails the build without them: **Concept**, **Key Insight**,
 **Experiment**, **Expected Output**, **Challenge**, **Common Mistakes**. *Deep Dive* is
 optional.
 
@@ -198,7 +198,7 @@ optional.
 
 Each kata's `## Experiment` C# is extracted by `ExperimentExtractor` and offered in an
 editable Run panel under the kata. `SnippetRunner` compiles and executes it **out of
-process** — deliberately, because several katas hang, spin, or would kill the host on
+process**, deliberately, because several katas hang, spin, or would kill the host on
 purpose, and a child process contains all three. Timeouts and Stop kill the whole process
 tree.
 
@@ -221,7 +221,7 @@ registered**, and **every registered key must be used by at least one kata**.
 
 To add one:
 
-1. Write `MyThingVisual.razor` using `<VisualFrame>` — it supplies the step controls,
+1. Write `MyThingVisual.razor` using `<VisualFrame>`. It supplies the step controls,
    play/pause, the step ticks, and the narration strip. You supply `StepCount`, a
    `Narration` array, and a `ChildContent` fragment taking the step index.
 2. Model the frames as a `private static readonly Frame[]` array of records. Keep the data
@@ -230,7 +230,7 @@ To add one:
 4. Style with `vz-`-prefixed classes in `wwwroot/css/visuals.css`.
 
 Narration carries the teaching. Each step's line should say *what changed and why it
-matters* — not restate what is on screen.
+matters*. Not restate what is on screen.
 
 ## Voice (Core & Advanced)
 
@@ -258,8 +258,8 @@ required sections are present, code fences are balanced, prerequisites resolve, 
 keys match the registry.
 
 `verify-learn-snippets.sh` is the one that catches real mistakes. It extracts each
-`## Experiment` snippet, compiles it as a standalone top-level program — exactly how a reader
-pastes it into `dotnet new console` — runs it, and diffs the result against the kata's
+`## Experiment` snippet, compiles it as a standalone top-level program, exactly how a reader
+pastes it into `dotnet new console`, runs it, and diffs the result against the kata's
 `## Expected Output`. `--write` rewrites the block from the real run. Katas that print
 elapsed milliseconds will always report `DIFF`; what matters is `FAIL` (compiles or runs
 badly) and any *structural* difference.
@@ -275,22 +275,22 @@ Two failure modes it has already caught, both worth knowing:
 
 `check-contrast.sh` computes WCAG ratios for every foreground/background pair in the dark
 **and** light palettes and fails if any text pair drops below 4.5:1 or any interactive-control
-border below 3:1. Colours live only as tokens in `site.css` — a hardcoded hex or `rgba()`
+border below 3:1. Colours live only as tokens in `site.css`. A hardcoded hex or `rgba()`
 anywhere else is a bug, because it cannot flip with the theme.
 
-Neither the tests nor the script check that your *prose is right* — that is on you, and prose
+Neither the tests nor the script check that your *prose is right*. That is on you, and prose
 that quotes a number from the output has to be re-read whenever the output changes.
 
 ---
 
 ## What NOT to do
 
-- Don't ship a kata without tests — every kata must have at least 3 meaningful tests.
+- Don't ship a kata without tests. Every kata must have at least 3 meaningful tests.
 - Don't use `Console.WriteLine` in the Solution unless the problem is about console output. Tests assert return values.
 - Don't copy long spec passages; paraphrase and link.
 - Don't tag a company unless you've actually seen the question reported there.
 - Don't create a `Starter/` folder unless the problem genuinely benefits from one (i.e., there's meaningful boilerplate the reader should start from).
 - Don't put a `learn/` kata in `katas/` or vice versa. The two loaders scan different roots
   and enforce different contracts.
-- Don't add a `:::visual` key without registering it — the build fails.
+- Don't add a `:::visual` key without registering it. The build fails.
 - Don't write a Core & Advanced kata whose "Expected Output" you have not actually run.

@@ -13,7 +13,7 @@ estimated_minutes: 11
 
 There are two completely different nullability features in C# and they share a syntax.
 
-`int?` is **`Nullable<int>`** — a real struct with a `HasValue` flag and a `Value` field. It
+`int?` is **`Nullable<int>`**. A real struct with a `HasValue` flag and a `Value` field. It
 exists at runtime, it changes the layout of your data, and it is enforced.
 
 `string?` is **a compile-time annotation**. It emits a `[Nullable]` attribute in metadata
@@ -23,7 +23,7 @@ null from arriving via reflection, deserialization, a library compiled without t
 or a plain `null!`.
 
 `default(T)` is the third piece: it is `null` for reference types and the all-zeros value
-for value types — which is why a generic method cannot simply return `null`.
+for value types, which is why a generic method cannot simply return `null`.
 
 ## Key Insight
 
@@ -36,12 +36,12 @@ for value types — which is why a generic method cannot simply return `null`.
 #nullable enable
 using System.Reflection;
 
-// `string?` and `string` are the SAME runtime type — the annotation is erased.
+// `string?` and `string` are the SAME runtime type - the annotation is erased.
 var maybeField = typeof(Box).GetField(nameof(Box.Maybe))!.FieldType;
 var neverField = typeof(Box).GetField(nameof(Box.Never))!.FieldType;
 Console.WriteLine(maybeField == neverField);
 
-// `int?` is Nullable<int> — a genuinely different type that survives to runtime.
+// `int?` is Nullable<int> - a genuinely different type that survives to runtime.
 Console.WriteLine(typeof(int?) == typeof(int));
 Console.WriteLine(Nullable.GetUnderlyingType(typeof(int?))!.Name);
 
@@ -83,12 +83,12 @@ a <= b:            False
 ```
 
 The first three lines are the whole distinction: two differently-annotated `string` fields
-report the *same* `FieldType`, while `typeof(int?)` is not `typeof(int)` at all — it is
+report the *same* `FieldType`, while `typeof(int?)` is not `typeof(int)` at all. It is
 `Nullable<int>`, a separate type the runtime knows about, whose underlying type is `Int32`.
 
 Now look at the last three lines. `a > b` is false *and* `a <= b` is false, because comparison
-operators on nullables return false whenever either operand is null. Ordinary trichotomy —
-exactly one of `<`, `==`, `>` holds — does not apply, so `!(a > b)` is not the same as
+operators on nullables return false whenever either operand is null. Ordinary trichotomy -
+exactly one of `<`, `==`, `>` holds, does not apply, so `!(a > b)` is not the same as
 `a <= b`. This is a genuine source of production bugs in pricing and threshold logic.
 
 ## Challenge
@@ -111,7 +111,7 @@ code the compiler's flow analysis is genuinely useful; at the edges, validate.
 `T?` on an unconstrained generic is the subtlest corner. With no constraint, `T?` means "the
 default-ish form of T" and the compiler cannot emit `Nullable<T>` because `T` might be a
 class. That is why `Dictionary.TryGetValue` uses
-`[MaybeNullWhen(false)] out TValue value` instead of `out TValue?` — the nullable-analysis
+`[MaybeNullWhen(false)] out TValue value` instead of `out TValue?`. The nullable-analysis
 attributes in `System.Diagnostics.CodeAnalysis` (`NotNullWhen`, `MaybeNull`,
 `NotNullIfNotNull`) exist to describe contracts the type system alone cannot.
 
@@ -127,4 +127,4 @@ why `((object)(int?)null) == null` is true.
 - **Using `<` / `>` on nullables without handling null.** All comparisons are false, so both
   branches of your logic can be wrong at once.
 - **`default` where you meant `null`.** For `T = int` that is `0`, which is often a valid
-  ID — a silent data bug instead of a `NullReferenceException`.
+  ID. A silent data bug instead of a `NullReferenceException`.

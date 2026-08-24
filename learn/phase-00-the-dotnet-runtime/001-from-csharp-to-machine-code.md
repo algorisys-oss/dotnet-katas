@@ -11,7 +11,7 @@ estimated_minutes: 10
 
 ## Concept
 
-C# is compiled twice. `csc` turns your source into **IL** — a stack-based instruction set
+C# is compiled twice. `csc` turns your source into **IL**. A stack-based instruction set
 stored in a `.dll` alongside metadata describing every type, method, and signature. That
 DLL is not machine code and cannot run on its own.
 
@@ -21,7 +21,7 @@ site is then patched so subsequent calls jump straight to the compiled code.
 
 This two-stage model is why:
 
-- A `.dll` built on Windows runs unchanged on ARM Linux — the second compile targets the machine you land on.
+- A `.dll` built on Windows runs unchanged on ARM Linux. The second compile targets the machine you land on.
 - The first call to a method is measurably slower than the second. That is JIT cost, not your code.
 - The JIT can use instructions your build machine never had, because it compiles on the machine that will run.
 - `Release` is faster mostly because the JIT is allowed to inline and elide aggressively once the debugger's guarantees are dropped.
@@ -63,7 +63,7 @@ round 3: 0.07 ms
 ```
 
 Round 1 pays to JIT-compile `Work` before it can run a single iteration. Rounds 2 and 3 run
-the already-compiled code. The exact numbers vary; the shape — first call much slower —
+the already-compiled code. The exact numbers vary; the shape, first call much slower -
 does not.
 
 ## Challenge
@@ -83,12 +83,12 @@ constantly. Tier 0 compiles fast and optimises little, so startup is quick. A pe
 call counter plus a background "call counting" thread promotes hot methods to tier 1, where
 the JIT spends real time on inlining, loop hoisting, and vectorisation. Loops get special
 treatment via **OSR** (on-stack replacement), which can swap the running code of a
-long-lived loop mid-execution — without OSR, a method with a ten-second loop would be stuck
+long-lived loop mid-execution, without OSR, a method with a ten-second loop would be stuck
 in tier 0 forever.
 
 **ReadyToRun** and **Native AOT** move work earlier: R2R ships pre-JITted code in the
 assembly that the runtime can use immediately (and still re-JIT if it goes hot), while
-Native AOT compiles everything ahead of time and drops the JIT entirely — trading startup
+Native AOT compiles everything ahead of time and drops the JIT entirely, trading startup
 time and size for the loss of runtime code generation, which is why `Reflection.Emit` and
 some serialisers do not work under it.
 

@@ -21,7 +21,7 @@ That merge is where the interesting behaviour lives:
   finish. In practice a simple pipeline over an array often comes back in input order anyway,
   because range partitioning hands out contiguous blocks and the merge concatenates them in
   partition order. That accidental ordering is exactly the trap: your test passes, and a
-  change in source, operator, or core count breaks it. `.AsOrdered()` is the only guarantee —
+  change in source, operator, or core count breaks it. `.AsOrdered()` is the only guarantee -
   at the cost of buffering, and often most of the speedup.
 - **`.WithDegreeOfParallelism(n)`** caps worker count.
 - **`.WithMergeOptions(ParallelMergeOptions.NotBuffered)`** streams results out as they are
@@ -29,7 +29,7 @@ That merge is where the interesting behaviour lives:
 - **`.AsSequential()`** ends the parallel region, so later operators run serially.
 
 PLINQ is genuinely worth it when the per-element work is substantial and independent. For
-`Where`/`Select` over cheap predicates it is reliably *slower* than plain LINQ — partitioning
+`Where`/`Select` over cheap predicates it is reliably *slower* than plain LINQ, partitioning
 and merging cost more than the work.
 
 ## Key Insight
@@ -58,7 +58,7 @@ sw.Restart();
 var ordered = data.AsParallel().AsOrdered().Where(Expensive).Take(10).ToArray();
 Console.WriteLine($"PLINQ AsOrdered      : {sw.ElapsedMilliseconds,5} ms  first: {string.Join(",", ordered)}");
 
-// Execution order is NOT input order — ForAll bypasses the merge and shows it.
+// Execution order is NOT input order - ForAll bypasses the merge and shows it.
 var seen = new System.Collections.Concurrent.ConcurrentQueue<int>();
 Enumerable.Range(0, 16).AsParallel()
     .Select(n => { Thread.Sleep((16 - n) * 25); return n; })
@@ -111,14 +111,14 @@ caught 1 inner: boom
 
 Three separate lessons in one run.
 
-**PLINQ wins on the expensive predicate** — several times faster, bounded by core count.
+**PLINQ wins on the expensive predicate:** several times faster, bounded by core count.
 
 **PLINQ loses on the cheap one at every size tested.** Partitioning and merging cost more
 than `n % 3`, and no amount of data repays that. The crossover is about work *per element*,
 not element count.
 
 **`ForAll` and `ToArray` disagree about order.** `ForAll` bypasses the merge, so it reports
-genuine completion order — reversed here, because the later items sleep less. `ToArray` runs
+genuine completion order, reversed here, because the later items sleep less. `ToArray` runs
 the same query and comes back in input order, because range partitioning hands out contiguous
 blocks and the merge concatenates them in partition order. That coincidence is precisely the
 trap: nothing guarantees it, and a change of source, operator, or core count can take it
@@ -129,7 +129,7 @@ away. If you need order, say `AsOrdered()`.
 1. Add `.WithDegreeOfParallelism(2)` and re-measure the expensive case. Is the speedup
    proportional to the degree? Where does it stop scaling?
 2. Use `.ForAll(x => Console.WriteLine(x))` instead of `foreach`. It skips the merge entirely
-   — measure the difference, and explain what you gave up.
+, measure the difference, and explain what you gave up.
 3. Write a PLINQ query with `Aggregate` using the four-argument overload (seed, accumulator,
    combiner, selector). Explain why the two-argument version is wrong in parallel.
 
@@ -138,15 +138,15 @@ away. If you need order, say `AsOrdered()`.
 **`Aggregate` in PLINQ is the trap that produces wrong answers rather than slow ones.** The
 simple `Aggregate(seed, func)` overload assumes a single accumulator threaded through every
 element. In parallel there are several accumulators, one per partition, and PLINQ needs to
-know how to combine them. The four-argument overload —
-`Aggregate(seed, accumulator, combiner, resultSelector)` — supplies that. Use the wrong one
+know how to combine them. The four-argument overload -
+`Aggregate(seed, accumulator, combiner, resultSelector)`, supplies that. Use the wrong one
 and PLINQ either throws or silently gives a result that depends on partition count.
 
 For the same reason your delegates must be **pure**: no shared mutable state, no order
 dependence, no side effects that assume sequential execution. `Select(x => { _list.Add(x); return x; })`
 is a corruption waiting to happen.
 
-**`AsOrdered` is not always expensive** — note that it was *faster* in the experiment above,
+**`AsOrdered` is not always expensive:** note that it was *faster* in the experiment above,
 because `Take(10)` on an ordered query lets PLINQ stop early once the first ten in-order
 elements are known. Combined with `Take`/`First`, ordering can help. Combined with a full
 `ToArray()` over millions of elements, it costs most of the parallelism.

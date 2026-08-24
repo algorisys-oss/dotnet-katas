@@ -40,7 +40,7 @@
 
 @code {
     private const string Caption =
-        "Cancellation is cooperative. The token never stops a thread — it flips a flag and "
+        "Cancellation is cooperative. The token never stops a thread. It flips a flag and "
         + "fires callbacks. Code that never checks the token, or swallows "
         + "OperationCanceledException, silently opts out.";
 
@@ -48,7 +48,7 @@
     {
         "run" => "running",
         "cancelled" => "OperationCanceledException",
-        "ignored" => "still running — never checks the token",
+        "ignored" => "still running, never checks the token",
         _ => "not started"
     };
 
@@ -106,10 +106,10 @@
     private static readonly string[] Notes =
     {
         "One CancellationTokenSource, its token threaded into three operations. Nothing has started.",
-        "All three are in flight. The token is just a struct wrapping a reference to the source's state — passing it costs nothing.",
+        "All three are in flight. The token is just a struct wrapping a reference to the source's state. Passing it costs nothing.",
         "The client disconnects and Cancel() fires. Note that Cancel() itself runs the callbacks; if one of them throws, the rest still run and the exceptions aggregate.",
-        "The two token-aware awaits complete as cancelled and throw OperationCanceledException — the awaiting code unwinds immediately.",
+        "The two token-aware awaits complete as cancelled and throw OperationCanceledException. The awaiting code unwinds immediately.",
         "The CPU-bound loop is the leak. Cancellation cannot pre-empt a running thread; it can only make code that asks find out.",
-        "Now every layer honours the same token. This is why the token belongs in the signature of anything that can take a while — it is the only way the request can be made to stop."
+        "Now every layer honours the same token. This is why the token belongs in the signature of anything that can take a while. It is the only way the request can be made to stop."
     };
 }

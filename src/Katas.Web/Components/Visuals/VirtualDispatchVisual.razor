@@ -63,7 +63,7 @@
     private const string Caption =
         "callvirt is emitted even for non-virtual instance methods, because the method-table "
         + "load doubles as the null check. What makes a call virtual is the method being "
-        + "virtual — not the opcode.";
+        + "virtual. Not the opcode.";
 
     private static readonly string[] Slots = { "ToString()", "Equals()", "GetHashCode()", "Area()  ← overridden" };
 
@@ -73,10 +73,10 @@
 
     private static readonly Frame[] Frames =
     {
-        new("direct", 0, -1, "d.Name()", "call — target baked into the instruction",
+        new("direct", 0, -1, "d.Name()", "call, target baked into the instruction",
             "", "", "Method table (not consulted)", "", "", null, ""),
         new("direct", 3, -1, "d.Name()", "call",
-            "no lookup", "no lookup", "Method table (not consulted)", "Base.Name", "zero indirection — the JIT can inline it",
+            "no lookup", "no lookup", "Method table (not consulted)", "Base.Name", "zero indirection. The JIT can inline it",
             "A non-virtual call needs no lookup at all. The address is a constant, which is what makes inlining possible.", "good"),
 
         new("virtual", 0, -1, "b.Area()", "callvirt on a virtual method",
@@ -87,13 +87,13 @@
             "load MT ptr", "index fixed slot 3", "Method table", "", "", null, ""),
         new("virtual", 3, 3, "b.Area()", "callvirt",
             "load MT ptr", "index fixed slot 3", "Method table", "Derived.Area", "one indirection",
-            "The slot number is fixed at type-load time, so a virtual call is a load and an indexed jump. The object's method table — not the variable's declared type — decides the target.", "info"),
+            "The slot number is fixed at type-load time, so a virtual call is a load and an indexed jump. The object's method table. Not the variable's declared type, decides the target.", "info"),
 
         new("interface", 0, -1, "i.Area()", "callvirt on an interface method",
             "", "", "Virtual stub dispatch", "", "", null, ""),
         new("interface", 2, 3, "i.Area()", "callvirt",
             "load MT ptr", "stub: which slot for IShape?", "Virtual stub dispatch", "", "",
-            "Interface slots are not at a fixed offset — a class may implement many interfaces in any order — so the call site starts at a resolver stub.", "info"),
+            "Interface slots are not at a fixed offset. A class may implement many interfaces in any order, so the call site starts at a resolver stub.", "info"),
         new("interface", 3, 3, "i.Area()", "callvirt",
             "load MT ptr", "cached: MT == Derived → slot 3", "Virtual stub dispatch (now monomorphic)", "Derived.Area", "≈ virtual, while one type is seen",
             "The stub rewrites itself into 'if the method table is Derived, jump straight here'. A call site that only ever sees one type is nearly as cheap as a virtual call; one that sees many thrashes the stub.", "good")
@@ -104,7 +104,7 @@
         "First, a plain non-virtual instance call. The compiler knows exactly which method this is.",
         "The target address is part of the instruction. No memory is read to find it, which is precisely why the JIT can inline the body here and nowhere else.",
         "Now a virtual call through a base-class reference. The variable says Base; the object is a Derived.",
-        "The JIT emits a load of the object's method-table pointer — the hidden word at the start of every reference type. This load is also the null check, which is why callvirt is used even when it is not needed for dispatch.",
+        "The JIT emits a load of the object's method-table pointer. The hidden word at the start of every reference type. This load is also the null check, which is why callvirt is used even when it is not needed for dispatch.",
         "Every virtual method gets a fixed slot index, assigned when the type is loaded. Derived overriding Area means Derived's table has a different address in that same slot.",
         "Load, index, jump. One indirection. The declared type of the variable had nothing to do with the answer.",
         "Finally an interface call. This one cannot use a fixed slot.",

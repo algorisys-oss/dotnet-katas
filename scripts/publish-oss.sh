@@ -2,7 +2,7 @@
 set -euo pipefail
 
 #
-# publish-oss.sh — Publish a cleaned copy (without LLM hints) to the OSS repo.
+# publish-oss.sh: Publish a cleaned copy (without LLM hints) to the OSS repo.
 #
 # Usage:
 #   ./scripts/publish-oss.sh                          # dry-run (default)
@@ -81,7 +81,7 @@ echo "  Test projects: $(find "$WORK_DIR/katas" -type d -name 'Tests' 2>/dev/nul
 
 if [[ "$DRY_RUN" == true ]]; then
     echo ""
-    warn "DRY RUN — no changes pushed."
+    warn "DRY RUN. No changes pushed."
     warn "Review the tree above. To push for real:"
     warn "  $0 --push"
     exit 0
@@ -94,7 +94,7 @@ OSS_CLONE="$(mktemp -d)"
 if git clone --depth=1 --branch "$OSS_BRANCH" "$OSS_REMOTE" "$OSS_CLONE" 2>/dev/null; then
     info "Cloned existing $OSS_BRANCH branch"
 else
-    warn "Branch $OSS_BRANCH not found on remote — initializing fresh repo"
+    warn "Branch $OSS_BRANCH not found on remote, initializing fresh repo"
     git init -b "$OSS_BRANCH" "$OSS_CLONE"
     git -C "$OSS_CLONE" remote add origin "$OSS_REMOTE"
 fi
@@ -110,7 +110,7 @@ git add -A
 
 # Only commit if there are actual changes
 if git diff --cached --quiet 2>/dev/null; then
-    warn "No changes detected — nothing to push."
+    warn "No changes detected, nothing to push."
 else
     SOURCE_SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
     COMMIT_MSG="$OSS_MESSAGE

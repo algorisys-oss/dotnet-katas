@@ -22,7 +22,7 @@ public sealed record TrackInfo(
 public static class Tracks
 {
     public static readonly TrackInfo Beginner = new(
-        Track.Beginner, "beginner", "🟢", "Beginner / Fresher", "0–2 years",
+        Track.Beginner, "beginner", "🟢", "Beginner / Fresher", "0-2 years",
         "Syntax + Fundamentals + Basic Problem Solving",
         new[]
         {
@@ -36,7 +36,7 @@ public static class Tracks
         new[] { "Write a function", "Explain OOP concepts", "Basic API creation" });
 
     public static readonly TrackInfo Junior = new(
-        Track.Junior, "junior", "🟡", "Junior / Early Mid", "2–4 years",
+        Track.Junior, "junior", "🟡", "Junior / Early Mid", "2-4 years",
         "Working Developer (Feature Builder)",
         new[]
         {
@@ -51,7 +51,7 @@ public static class Tracks
         new[] { "Build API endpoints", "Fix bugs", "Optimize queries", "Explain async flow" });
 
     public static readonly TrackInfo MidSenior = new(
-        Track.MidSenior, "mid-senior", "🟠", "Mid / Senior Developer", "4–7 years",
+        Track.MidSenior, "mid-senior", "🟠", "Mid / Senior Developer", "4-7 years",
         "Independent Developer + System Awareness",
         new[]
         {
@@ -67,7 +67,7 @@ public static class Tracks
         new[] { "Design small systems", "Debug performance issues", "Refactor bad code", "Concurrency problems" });
 
     public static readonly TrackInfo SeniorLead = new(
-        Track.SeniorLead, "senior-lead", "🔵", "Senior / Lead Engineer", "7–10 years",
+        Track.SeniorLead, "senior-lead", "🔵", "Senior / Lead Engineer", "7-10 years",
         "Ownership + System Design + Mentorship",
         new[]
         {

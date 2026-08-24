@@ -22,7 +22,7 @@
                         }
                         @if (c.Items.Length == 0)
                         {
-                            <span class="vz-empty">—</span>
+                            <span class="vz-empty">-</span>
                         }
                     </div>
                     <span class="vz-core-total">work: @c.Items.Sum(i => i.Cost)</span>
@@ -112,7 +112,7 @@
 
     private static readonly string[] Notes =
     {
-        "Twelve items of equal cost, four cores. Parallel.For hands each worker a contiguous range — good for prefetching and false-sharing avoidance.",
+        "Twelve items of equal cost, four cores. Parallel.For hands each worker a contiguous range, good for prefetching and false-sharing avoidance.",
         "All four cores run their range concurrently. Speedup here is close to linear because the partitions are balanced.",
         "Everything finishes at roughly the same moment. This is the case the docs show you.",
         "Now the same twelve items, but the last three are eight times more expensive. Range partitioning is decided up front, before any cost is known.",

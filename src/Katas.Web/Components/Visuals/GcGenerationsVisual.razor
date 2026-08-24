@@ -52,7 +52,7 @@
     {
         new(new[]
         {
-            new Gen("Gen 0", "nursery — every new object lands here", O("live", "live", "dead", "dead", "live", "dead"), false),
+            new Gen("Gen 0", "nursery. Every new object lands here", O("live", "live", "dead", "dead", "live", "dead"), false),
             new Gen("Gen 1", "survived one collection", O(), false),
             new Gen("Gen 2", "long-lived", O("live"), false),
             new Gen("LOH", "≥ 85,000 bytes", O(), false)
@@ -68,7 +68,7 @@
 
         new(new[]
         {
-            new Gen("Gen 0", "swept — allocation pointer reset to the start", O(), false),
+            new Gen("Gen 0", "swept, allocation pointer reset to the start", O(), false),
             new Gen("Gen 1", "survivors promoted", O("promo", "promo", "promo"), false),
             new Gen("Gen 2", "", O("live"), false),
             new Gen("LOH", "", O(), false)
@@ -79,13 +79,13 @@
             new Gen("Gen 0", "filling again", O("dead", "dead", "live", "dead"), false),
             new Gen("Gen 1", "", O("live", "dead", "live"), false),
             new Gen("Gen 2", "", O("live"), false),
-            new Gen("LOH", "byte[100_000] — allocated here directly", O("live"), false)
+            new Gen("LOH", "byte[100_000], allocated here directly", O("live"), false)
         }),
 
         new(new[]
         {
             new Gen("Gen 0", "collect", O("dead", "dead", "live", "dead"), true),
-            new Gen("Gen 1", "collect too — gen 1 budget hit", O("live", "dead", "live"), true),
+            new Gen("Gen 1", "collect too, gen 1 budget hit", O("live", "dead", "live"), true),
             new Gen("Gen 2", "untouched", O("live"), false),
             new Gen("LOH", "untouched", O("live"), false)
         }),
@@ -102,19 +102,19 @@
         {
             new Gen("Gen 0", "", O("live"), false),
             new Gen("Gen 1", "", O(), false),
-            new Gen("Gen 2", "full gen 2 / LOH collect — the expensive one", O("live", "live", "dead"), true),
+            new Gen("Gen 2", "full gen 2 / LOH collect. The expensive one", O("live", "live", "dead"), true),
             new Gen("LOH", "swept, not compacted by default", O("live", "dead"), true)
         })
     };
 
     private static readonly string[] Notes =
     {
-        "Every allocation is a pointer bump at the end of gen 0 — a few instructions, no free list, no search. Most of these objects will be dead within microseconds.",
+        "Every allocation is a pointer bump at the end of gen 0. A few instructions, no free list, no search. Most of these objects will be dead within microseconds.",
         "Gen 0's allocation budget runs out and a gen 0 collection starts. The GC marks from the roots: stacks, statics, GC handles.",
-        "The dead objects are not touched at all — the GC only copies survivors into gen 1 and resets gen 0's allocation pointer. Cost scales with survivors, so cheap garbage is genuinely cheap.",
+        "The dead objects are not touched at all. The GC only copies survivors into gen 1 and resets gen 0's allocation pointer. Cost scales with survivors, so cheap garbage is genuinely cheap.",
         "Allocation resumes. Note the 100 KB array: anything at or above 85,000 bytes skips the nursery entirely and goes straight to the Large Object Heap.",
-        "A gen 1 collection always collects gen 0 as well. Generations are nested — you can never collect an older generation without the younger ones.",
+        "A gen 1 collection always collects gen 0 as well. Generations are nested. You can never collect an older generation without the younger ones.",
         "Survivors ratchet upward. An object that survives twice is now in gen 2, where it will only be looked at during a full collection.",
-        "A gen 2 collection walks the entire heap. This is the pause you feel. Every object you accidentally kept alive — a static cache, an unsubscribed event handler — is paid for here, on every full GC, forever."
+        "A gen 2 collection walks the entire heap. This is the pause you feel. Every object you accidentally kept alive. A static cache, an unsubscribed event handler, is paid for here, on every full GC, forever."
     };
 }

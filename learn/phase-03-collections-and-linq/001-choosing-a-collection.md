@@ -16,18 +16,18 @@ tells you the cost:
 
 | Type | Shape | Lookup | Insert at end | Insert in middle | Ordered? |
 |---|---|---|---|---|---|
-| `T[]` | contiguous block | O(n) scan | — | — | insertion |
+| `T[]` | contiguous block | O(n) scan |: |: | insertion |
 | `List<T>` | growable array | O(n) scan | amortised O(1) | O(n) shift | insertion |
-| `Dictionary<K,V>` | buckets + entry array | O(1) | O(1) | — | insertion (do not rely) |
-| `HashSet<T>` | same as Dictionary | O(1) | O(1) | — | insertion (do not rely) |
+| `Dictionary<K,V>` | buckets + entry array | O(1) | O(1) |: | insertion (do not rely) |
+| `HashSet<T>` | same as Dictionary | O(1) | O(1) |: | insertion (do not rely) |
 | `SortedDictionary<K,V>` | red-black tree | O(log n) | O(log n) | O(log n) | by key |
 | `SortedList<K,V>` | two sorted arrays | O(log n) | O(n) | O(n) | by key |
-| `Queue<T>` / `Stack<T>` | ring buffer / array | — | O(1) | — | FIFO / LIFO |
+| `Queue<T>` / `Stack<T>` | ring buffer / array |: | O(1) |: | FIFO / LIFO |
 | `LinkedList<T>` | nodes + pointers | O(n) | O(1) | O(1) *with a node* | insertion |
 
-The two that get chosen wrongly most often are `LinkedList<T>` — whose O(1) insert requires
+The two that get chosen wrongly most often are `LinkedList<T>`, whose O(1) insert requires
 you to *already hold* the node, and whose per-node allocation and pointer-chasing lose to
-`List<T>` for nearly all real sizes — and `SortedList` vs `SortedDictionary`, which have
+`List<T>` for nearly all real sizes, and `SortedList` vs `SortedDictionary`, which have
 opposite tradeoffs despite the similar names.
 
 ## Key Insight
@@ -73,14 +73,14 @@ HashSet<T>.Contains :     0 ms  (20000 found)
 capacities: 4, 8, 16, 32, 64, 128, 256, 512, 1024
 ```
 
-The list version is O(n²): 20,000 lookups × an average 10,000-element scan — 200 million
+The list version is O(n²): 20,000 lookups × an average 10,000-element scan, 200 million
 comparisons. The set version is O(n) and finishes below the timer's resolution. Both are
 "just a `Contains` call" in the source, and the gap grows with the square of your data.
 
 ## Challenge
 
 1. Shrink the data to 100 elements and re-run. At what size does `HashSet` stop winning?
-   (Below a few dozen, a linear scan over contiguous memory beats hashing — cache locality
+   (Below a few dozen, a linear scan over contiguous memory beats hashing, cache locality
    is real.)
 2. Pre-size with `new List<int>(20_000)` and count allocations with
    `GC.GetAllocatedBytesForCurrentThread()`. How much does the doubling cost?
@@ -92,11 +92,11 @@ comparisons. The set version is O(n) and finishes below the timer's resolution. 
 
 `List<T>` growth doubles capacity and copies. Ten thousand `Add` calls on a default-capacity
 list allocate roughly a dozen arrays totalling about twice the final size, and every copy
-is gen 0 garbage. `new List<T>(expectedCount)` removes all of it — the single cheapest
+is gen 0 garbage. `new List<T>(expectedCount)` removes all of it. The single cheapest
 optimisation available in most code.
 
 `Dictionary<K,V>` stores entries in a flat array with a separate bucket array of indices.
-Because entries are appended, enumeration *happens* to be insertion-ordered — and the docs
+Because entries are appended, enumeration *happens* to be insertion-ordered, and the docs
 explicitly say not to rely on it, since a `Remove` puts the slot on a free list and the next
 `Add` reuses it out of order.
 
@@ -109,6 +109,6 @@ slower and locale-dependent. For dictionary keys, identifiers, and file paths yo
 
 - **`list.Contains` inside a loop over another list.** Quadratic, and it looks innocent.
 - **Not pre-sizing when the count is known.** Free win, routinely skipped.
-- **`LinkedList<T>` "because inserts are O(1)".** Only if you already hold the node — and
+- **`LinkedList<T>` "because inserts are O(1)".** Only if you already hold the node, and
   finding it is O(n) with terrible cache behaviour.
 - **Relying on dictionary enumeration order.** It works until a `Remove` happens.

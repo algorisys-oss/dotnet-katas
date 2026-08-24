@@ -16,7 +16,7 @@ makes them unusable in async code:
 
 | Primitive | Blocks a thread? | Thread-affine? | Async-safe? |
 |---|---|---|---|
-| `lock` / `Monitor` | yes | yes | **no** — will not compile around `await` |
+| `lock` / `Monitor` | yes | yes | **no**: will not compile around `await` |
 | `Mutex` | yes | yes | no |
 | `ReaderWriterLockSlim` | yes | yes (recursion tracking) | no |
 | `ManualResetEventSlim` | yes | no | no |
@@ -26,12 +26,12 @@ makes them unusable in async code:
 | `AsyncLock` (custom, over `SemaphoreSlim`) | no | no | yes |
 
 `SemaphoreSlim` is the workhorse. It counts permits rather than tracking an owner, so
-`WaitAsync` and `Release` may happen on different threads — exactly what `await` requires.
+`WaitAsync` and `Release` may happen on different threads, exactly what `await` requires.
 `SemaphoreSlim(1, 1)` is a mutual-exclusion lock; `SemaphoreSlim(n)` is a concurrency
 throttle.
 
 The price is that it is **not reentrant**. A method that takes the semaphore and calls
-another method that takes the same semaphore deadlocks against itself — permanently, with no
+another method that takes the same semaphore deadlocks against itself, permanently, with no
 exception. `lock` would have let that through.
 
 ## Key Insight
@@ -103,7 +103,7 @@ enter 0 | exit  0 | enter 1 | exit  1 | enter 2 | exit  2 | enter 3 | exit  3
 awaited a signal without blocking, after 62 ms
 ```
 
-No interleaving in case 1 — every enter is immediately followed by its own exit, even though
+No interleaving in case 1. Every enter is immediately followed by its own exit, even though
 there is an `await` in the middle. Case 2 ran 12 items in 4 waves of 3, exactly as
 configured.
 
@@ -112,15 +112,15 @@ configured.
 1. Remove the `finally` and make the body throw on `id == 1`. Watch the whole thing deadlock
    at three permits short. This is why the `try/finally` is not optional.
 2. Call `CriticalAsync` from inside itself. It hangs forever. Now write an `AsyncLock` that
-   *would* be reentrant using `AsyncLocal<int>` to track depth — and then argue why you
+   *would* be reentrant using `AsyncLocal<int>` to track depth, and then argue why you
    should not.
 3. Use `WaitAsync(TimeSpan, CancellationToken)` and handle both the timeout (returns `false`)
    and cancellation (throws). Which should be an error and which is normal?
 
 ## Deep Dive
 
-**`SemaphoreSlim` is the correct throttle for concurrent I/O.** The common problem — "fetch
-1,000 URLs but never more than 20 at a time" — has this exact shape, and the two alternatives
+**`SemaphoreSlim` is the correct throttle for concurrent I/O.** The common problem: "fetch
+1,000 URLs but never more than 20 at a time", has this exact shape, and the two alternatives
 are worse: `Parallel.ForEach` blocks a thread per item, and unbounded `Task.WhenAll` opens a
 thousand sockets at once. In .NET 6+, `Parallel.ForEachAsync` with `MaxDegreeOfParallelism`
 wraps the same pattern more cleanly, and `HttpClient` handler limits provide it at the
@@ -132,7 +132,7 @@ usually has a layering problem: the public method should take the lock and call 
 method that assumes it is already held.
 
 **`ReaderWriterLockSlim` deserves a warning.** It is thread-affine, so it cannot cross an
-await, and it is *slower than a plain lock* unless reads massively dominate — the bookkeeping
+await, and it is *slower than a plain lock* unless reads massively dominate. The bookkeeping
 costs more than a monitor acquisition. Measure before choosing it, and for async code prefer
 an immutable snapshot swapped atomically with `Interlocked.Exchange`: readers take the
 current reference with no synchronisation at all, and a writer publishes a whole new object.
@@ -145,7 +145,7 @@ Higher-level building blocks worth knowing: `Channel<T>` for producer/consumer (
 
 - **`WaitAsync` without `try/finally`.** One exception and the permit leaks. A few of those
   and the system silently stops.
-- **`.Wait()` instead of `await WaitAsync()`.** Blocks a pool thread — back to phase 05.
+- **`.Wait()` instead of `await WaitAsync()`.** Blocks a pool thread, back to phase 05.
 - **Re-entering the same `SemaphoreSlim`.** Deadlock with no exception.
 - **Sharing one `SemaphoreSlim` across unrelated resources.** You have coupled two subsystems
   into one bottleneck.

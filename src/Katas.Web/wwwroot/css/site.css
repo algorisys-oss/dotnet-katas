@@ -20,7 +20,7 @@
     --output-bg: #05080b;
     --output-fg: #e3e6ea;
 
-    /* tints — subtle fills derived from the palette, re-tuned per theme */
+    /* tints: subtle fills derived from the palette, re-tuned per theme */
     --tint-accent: rgba(124, 183, 255, .13);
     --tint-accent-2: rgba(216, 167, 212, .13);
     --tint-ok: rgba(86, 221, 139, .12);
@@ -447,7 +447,7 @@ a.tag:hover { color: var(--fg); border-color: var(--accent); text-decoration: no
 }
 
 /* ==========================================================================
-   Shell — top-bar layout used by the landing page and the Core & Advanced track
+   Shell: top-bar layout used by the landing page and the Core & Advanced track
    ========================================================================== */
 
 .shell { display: flex; flex-direction: column; min-height: 100vh; }
@@ -583,7 +583,7 @@ a.tag:hover { color: var(--fg); border-color: var(--accent); text-decoration: no
 .landing-table td { color: var(--fg-dim); }
 
 /* ==========================================================================
-   Core & Advanced track — sidebar + reading pane
+   Core & Advanced track: sidebar + reading pane
    ========================================================================== */
 
 .learn-shell {

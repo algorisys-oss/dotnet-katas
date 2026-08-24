@@ -20,13 +20,13 @@ Work happens when something **enumerates**: a `foreach`, or a terminal operator 
 
 Enumeration is **pull-based**. The consumer calls `MoveNext` on the outermost iterator,
 which calls `MoveNext` on its source, down to the original collection. One element travels
-the whole chain before the next is fetched — there is no intermediate array between stages.
+the whole chain before the next is fetched. There is no intermediate array between stages.
 
 Two consequences follow, and they are opposite in sign:
 
 - **Good:** `Where(...).First()` stops at the first match. Nine hundred thousand elements
   are never touched, and memory stays O(1).
-- **Bad:** enumerating the query variable twice runs everything twice — including the
+- **Bad:** enumerating the query variable twice runs everything twice, including the
   database round trip, the file read, or the side effect.
 
 ## Key Insight
@@ -79,17 +79,17 @@ late.Count() = 2
 ```
 
 Building the query ran the lambda zero times. `First()` ran it seven times and stopped.
-`Count()` then re-ran the *entire* pipeline from the beginning — 7 + 20 = 27. `ToList()` was
+`Count()` then re-ran the *entire* pipeline from the beginning, 7 + 20 = 27. `ToList()` was
 a third full pass (27 + 20 = 47), but after it, reading `Count` twice off the `List<T>` costs
 nothing at all. And `late` sees `threshold == 18`, not the `5` that was in scope when the
-query was written — the lambda reads the variable when it runs, not when it was declared.
+query was written. The lambda reads the variable when it runs, not when it was declared.
 
 ## Challenge
 
 1. Replace `Where(...).First()` with `First(n => ...)`. Is the call count the same? What
    does that say about where short-circuiting lives?
 2. Add `.OrderBy(n => n)` to the chain and re-run. `OrderBy` is deferred but **not
-   streaming** — it must buffer everything before yielding the first element. Confirm from
+   streaming**. It must buffer everything before yielding the first element. Confirm from
    the call count.
 3. Write an iterator method with `yield return` that prints on each yield. Call it, assign
    to a variable, and do not enumerate. Prove nothing printed.
@@ -97,7 +97,7 @@ query was written — the lambda reads the variable when it runs, not when it wa
 ## Deep Dive
 
 `OrderBy` is the important exception to "one element at a time". So are `GroupBy`,
-`Distinct`, `ToLookup`, `Reverse`, and `Join` on its inner sequence — all of them must
+`Distinct`, `ToLookup`, `Reverse`, and `Join` on its inner sequence. All of them must
 consume the entire source before producing anything, so they hold the whole sequence in
 memory. Mixing a buffering operator into a pipeline over a million rows quietly turns an
 O(1)-memory query into an O(n)-memory one.
@@ -109,7 +109,7 @@ each enumeration is a separate round trip. The classic bug:
 ```csharp
 var users = db.Users.Where(u => u.Active);     // no SQL yet
 if (users.Any())                               // SELECT 1 ...
-    foreach (var u in users) { }               // SELECT * ...  — a second query
+    foreach (var u in users) { }               // SELECT * ...  - a second query
 ```
 
 And the classic disaster is enumerating a deferred query after the `DbContext` is disposed,

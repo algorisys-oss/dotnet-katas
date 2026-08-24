@@ -46,7 +46,7 @@ Console.WriteLine($"(string)a == (string)b   : {(string)a == (string)b}");
 
 int x = 42;
 object boxed1 = x;
-object boxed2 = x;                              // a SECOND box — another allocation
+object boxed2 = x;                              // a SECOND box - another allocation
 Console.WriteLine($"boxed1 == boxed2         : {boxed1 == boxed2}");
 Console.WriteLine($"boxed1.Equals(boxed2)    : {boxed1.Equals(boxed2)}");
 
@@ -93,17 +93,17 @@ heap objects, so `==` is false while `Equals` is true.
 
 The default `ValueType.Equals` is the hidden cost in that experiment. If a struct contains
 any reference-type field or any field that is not bit-comparable, the runtime falls back to
-**reflection over the fields** — slow, and it boxes each field along the way. Implementing
+**reflection over the fields:** slow, and it boxes each field along the way. Implementing
 `IEquatable<T>` gives the generic collections a strongly-typed, non-virtual, non-boxing
 path: `EqualityComparer<T>.Default` detects the interface and picks a specialised comparer.
 
 The `GetHashCode` contract is one-directional and absolute: **equal objects must have equal
-hash codes**; unequal objects may collide. Breaking it does not throw — it makes your key
+hash codes**; unequal objects may collide. Breaking it does not throw. It makes your key
 unfindable in a dictionary, sometimes, depending on bucket layout. Use
 `HashCode.Combine(a, b, c)` rather than hand-rolled XOR arithmetic.
 
-`record` and `record struct` generate all of it — `Equals`, `IEquatable<T>`,
-`GetHashCode`, `==`, and `!=` — from the members, which is the strongest argument for using
+`record` and `record struct` generate all of it, `Equals`, `IEquatable<T>`,
+`GetHashCode`, `==`, and `!=`, from the members, which is the strongest argument for using
 them for value-like data.
 
 ## Common Mistakes

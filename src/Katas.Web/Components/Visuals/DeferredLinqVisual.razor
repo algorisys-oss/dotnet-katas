@@ -42,7 +42,7 @@
 @code {
     private const string Caption =
         "Where and Select build objects, not results. Materialise with ToList() when you "
-        + "will enumerate more than once — and never let a deferred query outlive the "
+        + "will enumerate more than once, and never let a deferred query outlive the "
         + "DbContext or the using block it reads from.";
 
     private record Frame(string Source, string SourceState, string Where, string WhereState,
@@ -54,24 +54,24 @@
         new("1,000,000 items", "idle", "WhereEnumerableIterator", "idle", "SelectEnumerableIterator", "idle", "not called", "idle", 0,
             "Building the query ran zero user code. Where and Select just allocated two iterator objects wrapping the source.", "info"),
 
-        new("yield 1", "run", "1 % 7 ≠ 0 → reject", "run", "—", "idle", "pulling…", "run", 1, null, ""),
-        new("yield 2", "run", "2 % 7 ≠ 0 → reject", "run", "—", "idle", "pulling…", "run", 2, null, ""),
+        new("yield 1", "run", "1 % 7 ≠ 0 → reject", "run", ", ", "idle", "pulling…", "run", 1, null, ""),
+        new("yield 2", "run", "2 % 7 ≠ 0 → reject", "run", ", ", "idle", "pulling…", "run", 2, null, ""),
         new("yield 7", "run", "7 % 7 = 0 → pass", "run", "7 * 2 = 14", "run", "got 14", "ok", 7, null, ""),
 
         new("paused at 7", "idle", "paused", "idle", "paused", "idle", "returns 14", "ok", 7,
             "First() stops pulling the moment it has an element. 999,993 items were never touched and the lambdas ran exactly 7 times.", "good"),
 
         new("re-enumerated from 1", "run", "runs again", "run", "runs again", "run", "second foreach", "run", 14,
-            "Iterating the same query variable a second time re-runs the whole pipeline from scratch. Two foreach loops means two full passes — and two round trips if the source is a database.", "bad")
+            "Iterating the same query variable a second time re-runs the whole pipeline from scratch. Two foreach loops means two full passes, and two round trips if the source is a database.", "bad")
     };
 
     private static readonly string[] Notes =
     {
         "Assigning the query to a variable executes nothing. This is deferred execution: the operators are a description of work, not the work.",
         "First() calls MoveNext on the Select iterator, which calls MoveNext on the Where iterator, which calls MoveNext on the source. Demand flows right to left; data flows left to right.",
-        "Each element is pushed through the entire chain before the next one is fetched. There is no intermediate array of 'all matches' — that is why LINQ over a huge source can be O(1) in memory.",
+        "Each element is pushed through the entire chain before the next one is fetched. There is no intermediate array of 'all matches'. That is why LINQ over a huge source can be O(1) in memory.",
         "The seventh element passes the filter, Select transforms it, and First() has what it needs.",
-        "Enumeration stops immediately. Short-circuiting operators — First, Any, Take — combined with deferred execution are what make LINQ cheap over large sources.",
+        "Enumeration stops immediately. Short-circuiting operators, First, Any, Take, combined with deferred execution are what make LINQ cheap over large sources.",
         "The trap: the query variable holds the recipe, not the answer. Call ToList() once if you need the results more than once."
     };
 }

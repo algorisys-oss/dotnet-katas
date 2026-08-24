@@ -28,7 +28,7 @@ dump and read the stacks.
 
 ## Key Insight
 
-> Starvation and deadlock look identical from outside — both are idle and unresponsive. The
+> Starvation and deadlock look identical from outside. Both are idle and unresponsive. The
 > thread-pool queue length tells them apart: starvation's queue grows, a deadlock's does not.
 
 ## Experiment
@@ -36,7 +36,7 @@ dump and read the stacks.
 ```csharp
 using System.Diagnostics;
 
-// A monitor thread — deliberately NOT a pool thread, so starvation cannot silence it.
+// A monitor thread - deliberately NOT a pool thread, so starvation cannot silence it.
 var stop = new CancellationTokenSource();
 var monitor = new Thread(() =>
 {
@@ -58,7 +58,7 @@ Console.WriteLine("== phase 1: healthy async ==");
 await Task.WhenAll(Enumerable.Range(0, 1_000).Select(_ => IoAsync()));
 Console.WriteLine($"   1,000 concurrent awaits finished on {ThreadPool.ThreadCount} threads");
 
-Console.WriteLine("== phase 2: sync-over-async — watch the queue ==");
+Console.WriteLine("== phase 2: sync-over-async - watch the queue ==");
 var sw = Stopwatch.StartNew();
 var done = new CountdownEvent(1_000);
 for (var i = 0; i < 1_000; i++)
@@ -90,7 +90,7 @@ Console.WriteLine("""
   [monitor] pool threads=  0  queue=   0  gen0=  0  heap=    65 KB
   [monitor] pool threads=  0  queue=   0  gen0=  0  heap=   371 KB
    1,000 concurrent awaits finished on 12 threads
-== phase 2: sync-over-async — watch the queue ==
+== phase 2: sync-over-async - watch the queue ==
   [monitor] pool threads= 34  queue= 967  gen0=  0  heap=   712 KB
   [monitor] pool threads= 41  queue= 957  gen0=  0  heap=   768 KB
   [monitor] pool threads= 47  queue= 928  gen0=  0  heap=   816 KB
@@ -130,14 +130,14 @@ The only two numbers that told you anything were the queue length and the thread
 
 **The dump commands that answer the question**, in order of usefulness:
 
-- `clrthreads` — count and state. Dozens of threads in a `PreemptiveGCDisabled` wait is the
+- `clrthreads`, count and state. Dozens of threads in a `PreemptiveGCDisabled` wait is the
   starvation signature.
-- `clrstack -all` — every managed stack. Starvation shows a wall of *identical* stacks ending
+- `clrstack -all`. Every managed stack. Starvation shows a wall of *identical* stacks ending
   in `Task.Result` or `Monitor.Wait`. A deadlock shows two or three *different* stacks, each
   waiting on something another one holds.
-- `syncblk` — lock ownership. This is what turns "thread 12 is waiting" into "thread 12 is
+- `syncblk`, lock ownership. This is what turns "thread 12 is waiting" into "thread 12 is
   waiting for the lock thread 7 holds", which is the actual answer.
-- `dumpheap -stat` — for a leak, sort by size; then `gcroot` on a suspicious instance shows
+- `dumpheap -stat`, for a leak, sort by size; then `gcroot` on a suspicious instance shows
   *why* it is still alive.
 
 **The prevention checklist** is the whole track condensed:

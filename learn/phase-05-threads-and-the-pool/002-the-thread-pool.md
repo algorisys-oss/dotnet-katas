@@ -22,8 +22,8 @@ Two things about that decision cause almost every production incident involving 
    throughput and adds *about one thread every 500 ms* while the queue is not draining.
 
 That rate limit is deliberate: it stops a burst of queued work from spawning a thousand
-threads. But it means that if you **block** pool threads — `.Result`, `.Wait()`,
-`Task.Run(...).GetAwaiter().GetResult()`, a `lock` held across I/O — the pool cannot
+threads. But it means that if you **block** pool threads, `.Result`, `.Wait()`,
+`Task.Run(...).GetAwaiter().GetResult()`, a `lock` held across I/O. The pool cannot
 recover quickly. Every queued item, including the continuations that would *unblock* the
 blocked threads, waits behind a queue that only grows.
 
@@ -77,14 +77,14 @@ min workers = 12, max workers = 32767, cores = 12
 
 Five hundred operations that each take 200 ms should take a little over 200 ms if they
 overlap. The async version does exactly that. The blocking version took **more than five
-seconds** — twenty-five times longer, for identical work. The first twelve ran immediately,
+seconds**, twenty-five times longer, for identical work. The first twelve ran immediately,
 one per core; the remaining 488 waited while the pool injected threads gradually rather than
 all at once. Note the thread count at the end: the pool grew to *eighty-seven* threads to
 chew through a backlog the async version handled on twelve.
 
 ## Challenge
 
-1. Call `ThreadPool.SetMinThreads(200, 200)` before the blocking run. It gets much faster —
+1. Call `ThreadPool.SetMinThreads(200, 200)` before the blocking run. It gets much faster -
    explain precisely why, and then explain why this is a mitigation and not a fix.
 2. Print `ThreadPool.PendingWorkItemCount` every 200 ms from a dedicated (non-pool) thread
    during the blocking run. Watch the queue build and drain.
@@ -94,21 +94,21 @@ chew through a backlog the async version handled on twelve.
 ## Deep Dive
 
 Since .NET 6 the pool is implemented in managed code (`PortableThreadPool`) and its behaviour
-is configurable via `runtimeconfig.json` — `System.Threading.ThreadPool.MinThreads` and
+is configurable via `runtimeconfig.json`, `System.Threading.ThreadPool.MinThreads` and
 `MaxThreads`. Raising the minimum is the standard emergency mitigation for a starving
 service, and it is genuinely useful while you fix the blocking. It is not a fix: you are
 paying a megabyte of stack per thread to paper over code that should not have been blocking.
 
 The pool actually maintains **two levels of queue**. There is one global queue, plus a
-per-thread **local queue** used when a pool thread queues more work — a `Task` continuation
+per-thread **local queue** used when a pool thread queues more work. A `Task` continuation
 scheduled from a pool thread goes into that thread's local queue. Local queues are LIFO
 (better cache locality: the work you just created is likely still hot) and are drained by
 their owner, with **work stealing** from the tail when a worker runs dry. This is why the
 execution order of queued work is not FIFO and must never be relied on.
 
 **Diagnosing starvation** in production: `dotnet-counters monitor --counters System.Runtime`
-and watch `threadpool-queue-length` climbing while `cpu-usage` stays low. That combination —
-long queue, idle CPU — is starvation and essentially nothing else. Then
+and watch `threadpool-queue-length` climbing while `cpu-usage` stays low. That combination -
+long queue, idle CPU, is starvation and essentially nothing else. Then
 `dotnet-dump analyze` with `clrstack -all` will show a wall of threads parked in
 `Monitor.Wait` or `WaitOne` inside `Task.Result`, and the stack above that names your bug.
 

@@ -51,7 +51,7 @@
     {
         new(new[] { new Slot("a", "{ X = 1, Y = 2 }", true) },
             Array.Empty<Obj>(),
-            "var a = new Point(1, 2);   // struct — the value IS the variable"),
+            "var a = new Point(1, 2);   // struct. The value IS the variable"),
 
         new(new[] { new Slot("a", "{ X = 1, Y = 2 }", false), new Slot("b", "{ X = 1, Y = 2 }", true) },
             Array.Empty<Obj>(),
@@ -67,7 +67,7 @@
                 new Slot("n1", "→ 0x7f2a", true)
             },
             new[] { new Obj("0x7f2a", "Node { Value = 1 }", true) },
-            "var n1 = new Node(1);      // class — the variable holds a reference"),
+            "var n1 = new Node(1);      // class. The variable holds a reference"),
 
         new(new[]
             {
@@ -103,10 +103,10 @@
     {
         "A struct local lives directly in the stack frame. There is no object header, no method-table pointer, and no allocation.",
         "Assigning a struct copies the bytes. b is a second, independent Point that happens to hold equal values.",
-        "Mutating b cannot affect a. This is why 'accidental copy' bugs happen with mutable structs — you mutate a copy you did not know you had.",
-        "A class instance is allocated on the heap. The local n1 holds a reference to it — on 64-bit, 8 bytes pointing at the object.",
+        "Mutating b cannot affect a. This is why 'accidental copy' bugs happen with mutable structs. You mutate a copy you did not know you had.",
+        "A class instance is allocated on the heap. The local n1 holds a reference to it, on 64-bit, 8 bytes pointing at the object.",
         "Assigning a reference copies the pointer. There is still exactly one Node on the heap, now with two names.",
-        "Mutating through either name mutates the one object. Both n1.Value and n2.Value read 99 — this is what 'reference semantics' means in practice.",
-        "Boxing takes the struct's bytes and wraps them in a fresh heap object with a header and method-table pointer. It is a copy, so mutating the original never shows through the box — and it is an allocation, which is why boxing in a hot loop shows up as gen 0 pressure."
+        "Mutating through either name mutates the one object. Both n1.Value and n2.Value read 99. This is what 'reference semantics' means in practice.",
+        "Boxing takes the struct's bytes and wraps them in a fresh heap object with a header and method-table pointer. It is a copy, so mutating the original never shows through the box, and it is an allocation, which is why boxing in a hot loop shows up as gen 0 pressure."
     };
 }

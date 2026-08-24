@@ -13,10 +13,10 @@ estimated_minutes: 15
 
 When an `await` suspends, the awaiter asks: *is there a `SynchronizationContext.Current`?*
 
-- **Yes** — capture it, and when the operation completes, `Post` the continuation to it. On a
+- **Yes:** capture it, and when the operation completes, `Post` the continuation to it. On a
   WPF/WinForms UI thread that means "resume on the UI thread". On classic ASP.NET it meant
   "resume with the request context".
-- **No** — schedule the continuation on the thread pool. This is the case in ASP.NET Core,
+- **No:** schedule the continuation on the thread pool. This is the case in ASP.NET Core,
   console apps, and worker services, all of which deliberately install no context.
 
 `ConfigureAwait(false)` says "do not capture; resume anywhere."
@@ -25,7 +25,7 @@ Now the deadlock. A thread that owns a context calls an async method and **block
 `.Result`:
 
 1. The async method suspends at an `await` and captures the context.
-2. The calling thread blocks in a kernel wait — it is no longer pumping the context's queue.
+2. The calling thread blocks in a kernel wait. It is no longer pumping the context's queue.
 3. The operation completes and posts the continuation to that queue.
 4. Nothing drains the queue, so the continuation never runs, so the Task never completes, so
    `.Result` never returns.
@@ -35,7 +35,7 @@ A perfect cycle, with no exception and no CPU usage.
 ## Key Insight
 
 > The deadlock needs three ingredients: a `SynchronizationContext`, a blocking wait, and a
-> captured continuation. Remove any one and it disappears — but the one worth removing is
+> captured continuation. Remove any one and it disappears, but the one worth removing is
 > the blocking wait.
 
 :::visual sync-context-deadlock
@@ -106,7 +106,7 @@ context inside Task.Run:  <null>
 ```
 
 Identical code, one word different, and the first one hangs forever. Note the last two lines:
-in a console app or ASP.NET Core there is no context at all — which is why this deadlock is
+in a console app or ASP.NET Core there is no context at all, which is why this deadlock is
 much rarer than it used to be, and why library code that omits `ConfigureAwait(false)` still
 mostly works today.
 
@@ -122,7 +122,7 @@ mostly works today.
 
 ## Deep Dive
 
-**In ASP.NET Core, `ConfigureAwait(false)` is a no-op** — there is no `SynchronizationContext`
+**In ASP.NET Core, `ConfigureAwait(false)` is a no-op:** there is no `SynchronizationContext`
 to capture, deliberately removed in the rewrite precisely to kill this class of bug. It costs
 essentially nothing to write, so library authors still add it: a library cannot know whether
 its caller is a WPF app.
@@ -130,7 +130,7 @@ its caller is a WPF app.
 The rules that follow are simple:
 
 - **Library code**: use `ConfigureAwait(false)` on every await. You do not know your caller.
-- **Application code with a UI**: *omit* it when the continuation touches UI state — you want
+- **Application code with a UI**: *omit* it when the continuation touches UI state. You want
   to resume on the UI thread. Add it for the work in between.
 - **ASP.NET Core application code**: it makes no difference. Consistency is the only argument.
 
@@ -143,7 +143,7 @@ production failure modes with one rule.
 
 ## Common Mistakes
 
-- **`.Result` in a constructor or property.** Constructors cannot be async — use an async
+- **`.Result` in a constructor or property.** Constructors cannot be async, use an async
   factory method, not a blocking call.
 - **`ConfigureAwait(false)` then touching the UI.** You explicitly asked to be off the UI
   thread; the control access throws.

@@ -49,7 +49,7 @@ Console.WriteLine($"same object? struct={ReferenceEquals(null, null)} class={Ref
 
 // The trap: a struct in a collection is returned BY VALUE.
 var list = new List<PointS> { new() { X = 1 } };
-// list[0].X = 42;                 // compile error — you'd be mutating a temporary copy
+// list[0].X = 42;                 // compile error - you'd be mutating a temporary copy
 var copy = list[0];
 copy.X = 42;
 Console.WriteLine($"list[0].X = {list[0].X}");
@@ -73,7 +73,7 @@ arr[0].X  = 42
 ```
 
 `s1` is untouched because `s2` is a separate value. `c1` changed because `c1` and `c2` name
-the same heap object. `list[0]` returns a copy, so mutating it is lost — while `arr[0]`
+the same heap object. `list[0]` returns a copy, so mutating it is lost, while `arr[0]`
 returns a *reference* to the element, so the mutation sticks. That asymmetry between
 `List<T>` and `T[]` is a real and frequently-hit trap.
 
@@ -89,7 +89,7 @@ returns a *reference* to the element, so the mutation sticks. That asymmetry bet
 
 ## Deep Dive
 
-The `List<T>` indexer returns `T`, so for a struct you get a copy — and C# refuses to let
+The `List<T>` indexer returns `T`, so for a struct you get a copy, and C# refuses to let
 you assign to a field of that copy because the change would be silently discarded. The
 array indexer is compiled to an address computation, so `arr[0].X = 42` writes through to
 the element. `CollectionsMarshal.AsSpan(list)` gives you the array-like behaviour for a
@@ -98,10 +98,10 @@ the element. `CollectionsMarshal.AsSpan(list)` gives you the array-like behaviou
 The same "invisible copy" problem is why **mutable structs are discouraged**. A `readonly
 struct` sidesteps it by making mutation impossible, and it also lets the compiler stop
 emitting defensive copies when the struct is accessed through a `readonly` field or an
-`in` parameter — so `readonly struct` is usually both safer *and* faster.
+`in` parameter, so `readonly struct` is usually both safer *and* faster.
 
 Structs are worth reaching for when the type is small (roughly ≤ 16 bytes), immutable,
-short-lived, and allocated in bulk — points, IDs, keys. Above that size, passing by value
+short-lived, and allocated in bulk, points, IDs, keys. Above that size, passing by value
 starts to cost more than the allocation you avoided.
 
 ## Common Mistakes

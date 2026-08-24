@@ -7,7 +7,7 @@ namespace Katas.Runner;
 
 public sealed class SnippetRunnerOptions
 {
-    /// <summary>Must be set deliberately by the host — this class executes arbitrary C#.</summary>
+    /// <summary>Must be set deliberately by the host. This class executes arbitrary C#.</summary>
     public bool Enabled { get; set; }
 
     public string? DisabledReason { get; set; }
@@ -57,7 +57,6 @@ public sealed class SnippetRunner : ISnippetRunner, IDisposable
     private readonly string _root;
     private readonly Channel<int> _slots;
     private readonly SemaphoreSlim _initGate = new(1, 1);
-    private bool _initialised;
 
     public SnippetRunner(SnippetRunnerOptions? options = null)
     {
@@ -113,7 +112,7 @@ public sealed class SnippetRunner : ISnippetRunner, IDisposable
                 if (line.StartsWith("[runner] exit=", StringComparison.Ordinal)
                     && line != "[runner] exit=0")
                 {
-                    yield return "[runner] build failed — not running.";
+                    yield return "[runner] build failed. Not running.";
                     yield break;
                 }
             }
@@ -134,7 +133,7 @@ public sealed class SnippetRunner : ISnippetRunner, IDisposable
 
     private async Task EnsureRestoredAsync(string dir, CancellationToken cancellationToken)
     {
-        if (_initialised && File.Exists(Path.Combine(dir, "obj", "project.assets.json"))) return;
+        if (File.Exists(Path.Combine(dir, "obj", "project.assets.json"))) return;
 
         await _initGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -152,8 +151,6 @@ public sealed class SnippetRunner : ISnippetRunner, IDisposable
                 await foreach (var _ in RunDotnetAsync(dir, ["restore", "-v", "q", "--nologo"],
                                    cancellationToken).ConfigureAwait(false)) { }
             }
-
-            _initialised = true;
         }
         finally
         {
@@ -197,46 +194,53 @@ public sealed class SnippetRunner : ISnippetRunner, IDisposable
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(_options.Timeout);
 
-        // A yield cannot sit inside a try/catch, so the cancellation is caught around each
-        // await and turned into a flag the loop below acts on.
+        // A yield cannot sit inside a try/catch, so cancellation is caught around each
+        // await and turned into a flag. The try/finally (legal around a yield) guarantees
+        // the child is killed even when the consumer abandons the iterator part-way,
+        // which is what happens when a browser navigates away mid-run.
         var timedOut = false;
         var stopped = false;
 
-        while (true)
+        try
         {
-            bool more;
-            try
+            while (true)
             {
-                more = await channel.Reader.WaitToReadAsync(timeoutCts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                stopped = cancellationToken.IsCancellationRequested;
-                timedOut = !stopped;
-                break;
+                bool more;
+                try
+                {
+                    more = await channel.Reader.WaitToReadAsync(timeoutCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    stopped = cancellationToken.IsCancellationRequested;
+                    timedOut = !stopped;
+                    break;
+                }
+
+                if (!more) break;
+                while (channel.Reader.TryRead(out var line)) yield return line;
             }
 
-            if (!more) break;
-            while (channel.Reader.TryRead(out var line)) yield return line;
+            if (!timedOut && !stopped)
+            {
+                try
+                {
+                    await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    stopped = cancellationToken.IsCancellationRequested;
+                    timedOut = !stopped;
+                }
+            }
         }
-
-        if (!timedOut && !stopped)
+        finally
         {
-            try
+            if (!proc.HasExited)
             {
-                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+                try { proc.Kill(entireProcessTree: true); } catch { /* already gone */ }
+                try { proc.WaitForExit(5_000); } catch { /* best effort */ }
             }
-            catch (OperationCanceledException)
-            {
-                stopped = cancellationToken.IsCancellationRequested;
-                timedOut = !stopped;
-            }
-        }
-
-        if (!proc.HasExited)
-        {
-            try { proc.Kill(entireProcessTree: true); } catch { /* already gone */ }
-            try { proc.WaitForExit(5_000); } catch { /* best effort */ }
         }
 
         // Drain anything the process emitted before it was killed.
@@ -244,12 +248,12 @@ public sealed class SnippetRunner : ISnippetRunner, IDisposable
 
         if (timedOut)
         {
-            yield return $"[runner] TIMED OUT after {_options.Timeout.TotalSeconds:F0}s — process tree killed.";
+            yield return $"[runner] TIMED OUT after {_options.Timeout.TotalSeconds:F0}s, process tree killed.";
             yield return "[runner] exit=-1";
         }
         else if (stopped)
         {
-            yield return "[runner] stopped — process tree killed.";
+            yield return "[runner] stopped, process tree killed.";
             yield return "[runner] exit=-1";
         }
         else

@@ -15,16 +15,16 @@ Allocating on the managed heap is a **pointer bump**: add the object size to the
 pointer, check it is still inside the current allocation context, write the method table
 pointer. A handful of instructions, no free-list search.
 
-The cost is deferred to collection, and the GC is built on one empirical observation — the
+The cost is deferred to collection, and the GC is built on one empirical observation. The
 **generational hypothesis**: most objects die very young, and objects that have survived a
 while will probably keep surviving.
 
 So the heap is split:
 
-- **Gen 0** — the nursery. Everything under 85,000 bytes is born here.
-- **Gen 1** — survived one collection. A buffer between the nursery and the long-lived heap.
-- **Gen 2** — survived twice or more. Collected only during a full GC.
-- **LOH** — objects ≥ 85,000 bytes, allocated directly, collected with gen 2, and **not
+- **Gen 0:** the nursery. Everything under 85,000 bytes is born here.
+- **Gen 1:** survived one collection. A buffer between the nursery and the long-lived heap.
+- **Gen 2:** survived twice or more. Collected only during a full GC.
+- **LOH:** objects ≥ 85,000 bytes, allocated directly, collected with gen 2, and **not
   compacted** by default.
 
 A gen 0 collection marks from the roots, copies the survivors into gen 1, and resets the
@@ -75,7 +75,7 @@ big array generation: 2
 ```
 
 A **million** allocations cost fourteen gen 0 collections and left the live heap under
-300 KB — the dead objects were never touched, let alone copied. Then **a tenth** as many
+300 KB. The dead objects were never touched, let alone copied. Then **a tenth** as many
 allocations, merely by being *retained*, grew the heap to 9.4 MB, which the GC will now trace
 on every future collection. Same allocator, two orders of magnitude difference in cost,
 decided entirely by survival. And the 100 KB array reports generation 2, because anything on
@@ -103,13 +103,13 @@ default for console apps.
 
 **Background gen 2 GC** does the marking phase concurrently with your threads running, so a
 full collection no longer means a multi-second stop. Gen 0 and gen 1 collections still
-suspend all managed threads, but they are short — typically well under a millisecond.
+suspend all managed threads, but they are short, typically well under a millisecond.
 
 **The LOH** is where fragmentation lives. Because it is swept rather than compacted, a
 pattern of allocating variously-sized large buffers leaves gaps that later allocations
 cannot use, and the process grows even though live bytes do not.
 `GCSettings.LargeObjectHeapCompactionMode` forces a compacting collection, but it is
-expensive and blocking. The real answer is `ArrayPool<T>.Shared` — rent and return fixed-size
+expensive and blocking. The real answer is `ArrayPool<T>.Shared`, rent and return fixed-size
 buffers instead of allocating new ones.
 
 ## Common Mistakes

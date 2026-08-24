@@ -14,7 +14,7 @@ estimated_minutes: 12
 `await` does four things, in order:
 
 1. Call `GetAwaiter()` on the operand.
-2. Check `IsCompleted`. **If true, keep running synchronously** — no suspension, no thread
+2. Check `IsCompleted`. **If true, keep running synchronously**. No suspension, no thread
    hop, no allocation.
 3. If false, register the rest of the method as a continuation and **return** to the caller.
 4. When the operation completes, the continuation runs and `GetResult()` produces the value
@@ -22,8 +22,8 @@ estimated_minutes: 12
 
 Two things follow immediately, and both are counter-intuitive.
 
-**An async method starts synchronously.** Everything before the first `await` — including
-argument validation — runs on the calling thread, right now. The method only returns to its
+**An async method starts synchronously.** Everything before the first `await`, including
+argument validation, runs on the calling thread, right now. The method only returns to its
 caller when it hits an `await` on something incomplete.
 
 **`await` does not start anything.** The operation is already running by the time you await
@@ -66,7 +66,7 @@ var a2 = await ta;
 var b2 = await tb;
 Console.WriteLine($"total: {sw.ElapsedMilliseconds} ms\n");
 
-// A completed Task does not suspend at all — same thread throughout.
+// A completed Task does not suspend at all - same thread throughout.
 Console.WriteLine($"before: thread {Environment.CurrentManagedThreadId}");
 await Task.CompletedTask;
 Console.WriteLine($"after completed await: thread {Environment.CurrentManagedThreadId}");
@@ -93,7 +93,7 @@ after real await:      thread 7
 ```
 
 Same two operations, same total work, half the wall time. In the concurrent version both
-methods printed "starting" on **the same thread**, before either await returned — proof that
+methods printed "starting" on **the same thread**, before either await returned, proof that
 an async method runs synchronously up to its first suspension. In the sequential version they
 print on different threads, because the second call only happens after the first await
 resumed somewhere else. And awaiting `Task.CompletedTask` did not change the thread at all,
@@ -102,7 +102,7 @@ because it never suspended.
 ## Challenge
 
 1. Make `FetchAsync` throw before its `await` when `ms < 0`. Call it without awaiting and
-   print `task.Status`. Where did the exception go — the call site or the Task?
+   print `task.Status`. Where did the exception go. The call site or the Task?
 2. Add `Console.WriteLine` after the `await` inside `FetchAsync` and print the thread. Run it
    10 times. Is it the same thread each time?
 3. Rewrite the concurrent block using `Task.WhenAll`. What does `WhenAll` add over two
@@ -111,13 +111,13 @@ because it never suspended.
 ## Deep Dive
 
 The fast path in step 2 is a large part of why async .NET performs well. `Stream.ReadAsync`
-on a buffered stream, a `Channel` read with items queued, a cache hit — all complete
+on a buffered stream, a `Channel` read with items queued, a cache hit. All complete
 synchronously, so `IsCompleted` is true and the `await` costs a branch. No state machine box,
 no continuation, no thread hop. Code written as fully async is not paying async costs on the
 paths where the answer is already available.
 
 Challenge 1 exposes an important asymmetry. In an `async` method, an exception thrown
-*anywhere* — including before the first `await` — is captured and placed on the returned
+*anywhere*, including before the first `await`, is captured and placed on the returned
 Task rather than thrown at the call site. So this does not do what it looks like:
 
 ```csharp

@@ -70,10 +70,10 @@ True
 
 `NaiveEquals` compares references and says no; `ProperEquals` routes through
 `EqualityComparer<string>.Default`, finds `string`'s `IEquatable<string>` implementation, and
-says yes. Inside an unconstrained generic method you get the first behaviour by default —
+says yes. Inside an unconstrained generic method you get the first behaviour by default -
 which is almost never what you meant.
 
-`Counter<int>` and `Counter<string>` have independent static fields — each closed generic
+`Counter<int>` and `Counter<string>` have independent static fields. Each closed generic
 type is a distinct type with its own statics. This surprises people who use a static field
 in a generic class as a process-wide cache.
 
@@ -81,11 +81,11 @@ in a generic class as a process-wide cache.
 
 1. Write `static T Sum<T>(T a, T b) where T : INumber<T> => a + b;` (needs .NET 7+) and call
    it with `int`, `double`, and `decimal`. Generic math is built on static abstract
-   interface members — explain why that requires reified generics.
+   interface members, explain why that requires reified generics.
 2. Benchmark summing a `List<int>` via `foreach` versus via `IEnumerable<int>`. The second
-   is slower for two separate reasons — name both.
+   is slower for two separate reasons, name both.
 3. Add a `where T : struct` constraint to a method and try to pass `string`. Then remove the
-   constraint and use `default(T)` — what changes about what the JIT can assume?
+   constraint and use `default(T)`, what changes about what the JIT can assume?
 
 ## Deep Dive
 
@@ -97,8 +97,8 @@ through the interface: the struct enumerator gets **boxed** (one allocation), an
 `MoveNext`/`Current` becomes an interface call the JIT will not inline.
 
 `EqualityComparer<T>.Default` deserves the same attention. On first use it inspects `T` and
-picks a specialised comparer — `IEquatable<T>` if implemented, an enum-specific one,
-a `Nullable<T>` one — and caches it in a static field of the closed generic type. Because
+picks a specialised comparer, `IEquatable<T>` if implemented, an enum-specific one,
+a `Nullable<T>` one, and caches it in a static field of the closed generic type. Because
 value-type instantiations get their own code, the JIT can often see through the whole thing
 and devirtualise the comparison to a direct `int` compare.
 

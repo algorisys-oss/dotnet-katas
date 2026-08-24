@@ -9,13 +9,13 @@
 
 @if (_kata is null)
 {
-    <PageTitle>Not found – C#/.NET Interview Katas</PageTitle>
+    <PageTitle>Not found - C#/.NET Interview Katas</PageTitle>
     <h1>Kata not found</h1>
     <p>No kata matches <code>@Slug</code>. <a href="/catalog">Back to catalog</a>.</p>
 }
 else
 {
-    <PageTitle>@_kata.Title – C#/.NET Interview Katas</PageTitle>
+    <PageTitle>@_kata.Title - C#/.NET Interview Katas</PageTitle>
 
     <div class="kata-head">
         <div class="kata-head-meta">
@@ -72,7 +72,7 @@ else
         {
             await JS.InvokeVoidAsync("Prism.highlightAll");
         }
-        catch (JSDisconnectedException) { /* circuit closing — ignore */ }
+        catch (JSDisconnectedException) { /* circuit closing, ignore */ }
         catch (TaskCanceledException) { /* page navigated away mid-call */ }
     }
 }

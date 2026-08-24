@@ -64,7 +64,7 @@
         new(Array.Empty<string>(), Array.Empty<Body>(), null, ""),
 
         new(new[] { "int" },
-            new[] { new Body("List<int> code", "element size 4, ints stored inline — no boxing", "val") },
+            new[] { new Body("List<int> code", "element size 4, ints stored inline. No boxing", "val") },
             "A value-type argument gets its OWN compiled body, with the element's size and layout baked into the instructions.", "info"),
 
         new(new[] { "int", "double" },
@@ -80,7 +80,7 @@
             {
                 new Body("List<int> code", "element size 4", "val"),
                 new Body("List<double> code", "element size 8", "val"),
-                new Body("List<__Canon> code", "shared — every reference is one pointer", "ref")
+                new Body("List<__Canon> code", "shared. Every reference is one pointer", "ref")
             },
             "The first reference type produces the SHARED body. Type-specific information travels at runtime through a hidden generic dictionary.", "good"),
 
@@ -106,10 +106,10 @@
     private static readonly string[] Notes =
     {
         "You have written one generic type, List<T>. Nothing is compiled until a closed form is actually used.",
-        "Using List<int> forces the JIT to produce a body specialised for int. The element size, the array indexing arithmetic, and any comparisons are all concrete — which is exactly why no boxing occurs.",
+        "Using List<int> forces the JIT to produce a body specialised for int. The element size, the array indexing arithmetic, and any comparisons are all concrete, which is exactly why no boxing occurs.",
         "List<double> cannot reuse that code. Different size, different registers, different instructions. Every distinct value-type argument you use costs another compiled body.",
         "Reference types are the opposite. Every reference is one machine word regardless of what it points at, so the JIT compiles a single body against a placeholder type (__Canon) and shares it.",
         "Adding Uri and Customer costs nothing extra. This is the tradeoff that makes reified generics practical: pay per value type, share across every reference type.",
-        "One thing sharing never covers: statics. Each closed type has its own static fields even when the code is shared — the single most common surprise for people using a static field in a generic class as a process-wide cache."
+        "One thing sharing never covers: statics. Each closed type has its own static fields even when the code is shared. The single most common surprise for people using a static field in a generic class as a process-wide cache."
     };
 }

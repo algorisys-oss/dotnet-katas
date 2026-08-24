@@ -1,15 +1,16 @@
-/* Prism minimal dark theme — embedded, no CDN */
+/* Prism minimal theme — embedded, no CDN. Colours come from the theme tokens
+   in site.css so the same rules serve both light and dark. */
 code[class*="language-"], pre[class*="language-"] {
-    color: #d4d4d4;
-    background: #1d242d;
+    color: var(--fg);
+    background: var(--code-bg);
     text-shadow: none;
 }
-.token.comment, .token.prolog, .token.doctype, .token.cdata { color: #6a9955; }
-.token.punctuation { color: #d4d4d4; }
-.token.property, .token.tag, .token.constant, .token.symbol, .token.deleted { color: #b5cea8; }
-.token.boolean, .token.number { color: #b5cea8; }
-.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: #ce9178; }
-.token.operator, .token.entity, .token.url, .language-css .token.string, .style .token.string { color: #d4d4d4; }
-.token.atrule, .token.attr-value, .token.keyword { color: #569cd6; }
-.token.function, .token.class-name { color: #4ec9b0; }
-.token.regex, .token.important, .token.variable { color: #d16969; }
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--sx-comment); }
+.token.punctuation { color: var(--sx-punct); }
+.token.property, .token.tag, .token.constant, .token.symbol, .token.deleted { color: var(--sx-number); }
+.token.boolean, .token.number { color: var(--sx-number); }
+.token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: var(--sx-string); }
+.token.operator, .token.entity, .token.url, .language-css .token.string, .style .token.string { color: var(--sx-punct); }
+.token.atrule, .token.attr-value, .token.keyword { color: var(--sx-keyword); }
+.token.function, .token.class-name { color: var(--sx-func); }
+.token.regex, .token.important, .token.variable { color: var(--sx-var); }

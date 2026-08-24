@@ -1,0 +1,16 @@
+@* Plain markup + JS: works under static SSR and before the circuit connects. *@
+<button type="button"
+        class="theme-toggle"
+        data-theme-toggle
+        aria-pressed="false"
+        title="Switch to light theme"
+        aria-label="Switch to light theme"
+        onclick="katasTheme.toggle()">
+    <svg class="theme-icon theme-icon-bulb" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.6l.1.6h5.2l.1-.6c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z" />
+    </svg>
+    <svg class="theme-icon theme-icon-bulb-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.6l.1.6h5.2l.1-.6c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3z" />
+        <path d="M12 .8v1.4M3.6 4.4l1 1M20.4 4.4l-1 1M1.4 12h1.4M21.2 12h1.4" class="theme-rays" />
+    </svg>
+</button>

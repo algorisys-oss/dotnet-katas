@@ -7,6 +7,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <title>dotnet-katas</title>
+    <script>
+        // Set the theme before first paint so there is no flash of the wrong palette.
+        (function () {
+            try {
+                var t = localStorage.getItem('katas-theme');
+                if (!t) {
+                    t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                        ? 'light' : 'dark';
+                }
+                document.documentElement.setAttribute('data-theme', t);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="css/site.css" />
     <link rel="stylesheet" href="css/visuals.css" />
     <link rel="stylesheet" href="css/prism.css" />
@@ -16,5 +31,6 @@
     <Routes />
     <script src="_framework/blazor.web.js"></script>
     <script src="js/prism.js"></script>
+    <script src="js/theme.js"></script>
 </body>
 </html>

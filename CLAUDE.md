@@ -237,6 +237,7 @@ Same rules as the interview katas, plus:
 dotnet build dotnet-katas.sln -warnaserror     # zero warnings
 dotnet test tests/Katas.Web.Tests              # content integrity tests
 ./scripts/verify-learn-snippets.sh             # compile + run every Experiment (~4 min)
+./scripts/check-contrast.sh                    # WCAG audit of both theme palettes
 dotnet run --project src/Katas.Web             # then open /learn and step every visualizer
 ```
 
@@ -259,6 +260,11 @@ Two failure modes it has already caught, both worth knowing:
   behaviour drifts: `SHA256` on Linux serialises through OpenSSL, so it does not demonstrate
   CPU parallelism; PLINQ often *does* return results in input order, so a kata claiming
   otherwise is teaching a falsehood. Run it before you describe it.
+
+`check-contrast.sh` computes WCAG ratios for every foreground/background pair in the dark
+**and** light palettes and fails if any text pair drops below 4.5:1 or any interactive-control
+border below 3:1. Colours live only as tokens in `site.css` — a hardcoded hex or `rgba()`
+anywhere else is a bug, because it cannot flip with the theme.
 
 Neither the tests nor the script check that your *prose is right* — that is on you, and prose
 that quotes a number from the output has to be re-read whenever the output changes.

@@ -1,6 +1,38 @@
 # dotnet-katas
 
-**C#/.NET Interview Katas** — interview-oriented .NET katas sourced from real technical interview questions asked at top product and service companies (Microsoft, Amazon, Razorpay, Flipkart, Swiggy, Zomato, Paytm, Infosys, TCS, and others — India and abroad).
+Two learning tracks over C# and the .NET runtime, served by one **Blazor Server** site
+(`src/Katas.Web`). The landing page offers both.
+
+## 1. Core & Advanced — `learn/`
+
+An ordered ladder of **12 phases / 44 katas**, from what the CLR does with your IL up to
+lock-free concurrency, with the threading, async, and parallelism phases covered in depth.
+Read front to back. The question it answers is *"how does this actually work?"*
+
+Each kata is one idea: a **Concept**, a **Key Insight**, an **Experiment** you can paste into
+a console app, the **Expected Output** it produces, plus **Challenge**, **Deep Dive**, and
+**Common Mistakes**.
+
+Where runtime behaviour is the point, the kata embeds an **interactive visualizer** you step
+through — the thread pool starving under `.Result`, the state machine an `await` compiles
+into, a race condition losing an increment, store buffers reordering your writes, a bounded
+channel applying backpressure. Fourteen of them, written as Blazor components.
+
+| Phase | | Phase | |
+|---|---|---|---|
+| 00 | The .NET Runtime | 06 | Tasks & the TPL |
+| 01 | The C# Type System | 07 | async / await |
+| 02 | Objects, Interfaces & Generics | 08 | Synchronization & Coordination |
+| 03 | Collections, LINQ & Iterators | 09 | Data Parallelism |
+| 04 | Memory, Spans & the GC | 10 | Concurrent Collections & Channels |
+| 05 | Threads & the Thread Pool | 11 | Diagnostics & Performance |
+
+## 2. Interview Katas — `katas/`
+
+Interview-oriented .NET katas sourced from real technical interview questions asked at top
+product and service companies (Microsoft, Amazon, Razorpay, Flipkart, Swiggy, Zomato, Paytm,
+Infosys, TCS, and others — India and abroad). The question it answers is *"what would I say
+on the spot?"*
 
 Each kata:
 
@@ -9,7 +41,20 @@ Each kata:
 - **Explained** technically — what the compiler, CLR, or framework actually does.
 - **Compared** against alternatives, with tradeoffs, follow-up questions, and common mistakes.
 
-A companion **Blazor Server** site (in `src/Katas.Web`) browses the katas, filters by topic / difficulty / company / tag / **skill tier**, and runs each kata's xUnit test suite on demand via a sandboxed `dotnet test` process.
+The site filters this catalog by topic / difficulty / company / tag / **skill tier**, and runs
+each kata's xUnit test suite on demand via a sandboxed `dotnet test` process.
+
+## Routes
+
+| Route | |
+|---|---|
+| `/` | landing page — pick a track |
+| `/learn` | Core & Advanced index |
+| `/learn/<phase>/<slug>` | a Core & Advanced kata |
+| `/interview` | Interview Katas overview + skill tiers |
+| `/catalog` | filterable catalog |
+| `/kata/<topic>/<slug>` | an interview kata, with **Run tests** |
+| `/companies`, `/about` | |
 
 ## Layout
 
@@ -20,8 +65,13 @@ dotnet-katas/
 │   ├── Katas.Runner/       sandboxed `dotnet test` executor
 │   └── Katas.Web/          Blazor Server site
 ├── tests/
-│   └── Katas.Web.Tests/    catalog loader unit tests
-├── katas/                  CONTENT — one folder per kata
+│   └── Katas.Web.Tests/    catalog loader + content integrity tests
+├── learn/                  CONTENT — Core & Advanced track (markdown only)
+│   ├── phase-00-the-dotnet-runtime/
+│   ├── phase-01-the-type-system/
+│   ├── …
+│   └── phase-11-diagnostics-and-perf/
+├── katas/                  CONTENT — Interview Katas, one folder per kata
 │   ├── core/               C# / CLR / async / LINQ / collections / GC / reflection
 │   ├── web-api/            ASP.NET Core middleware, DI, auth, caching, errors, rate-limit
 │   ├── data/               EF Core change tracking, transactions, migrations, Dapper
@@ -78,7 +128,27 @@ dotnet watch --project src/Katas.Web run
 
 ## Adding a kata
 
-See [CLAUDE.md](CLAUDE.md) for the authoring guide and voice. Skeleton:
+See [CLAUDE.md](CLAUDE.md) for the authoring guide and voice — it has a separate contract
+per track.
+
+### Core & Advanced (`learn/`)
+
+One markdown file. No projects, no tests to write.
+
+```bash
+# learn/phase-NN-slug/NNN-my-kata.md, with frontmatter and the sections
+#   Concept / Key Insight / Experiment / Expected Output / Challenge /
+#   [Deep Dive] / Common Mistakes
+# Embed an interactive visualizer with a line: :::visual <key>
+dotnet test tests/Katas.Web.Tests       # content integrity tests enforce the shape
+./scripts/verify-learn-snippets.sh      # compiles and runs every Experiment snippet
+```
+
+Visualizer components live in `src/Katas.Web/Components/Visuals/` and are registered by key
+in `VisualHost.razor`. A test fails the build if a kata references an unregistered key, or if
+a registered key is never used.
+
+### Interview Katas (`katas/`)
 
 ```bash
 KATA_DIR=katas/core/0NN-my-new-kata

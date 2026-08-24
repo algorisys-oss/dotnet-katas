@@ -1,0 +1,85 @@
+<VisualFrame Title="Sequential await vs Task.WhenAll"
+             Subtitle="Four independent 300 ms calls"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-gantt">
+            <div class="vz-gantt-block">
+                <span class="vz-label">Sequential — <code>await</code> each in turn</span>
+                @foreach (var (bar, i) in Sequential.Select((b, i) => (b, i)))
+                {
+                    <div class="vz-bar-row">
+                        <span class="vz-bar-name">@bar.Name</span>
+                        <div class="vz-bar-track">
+                            <span class="vz-bar vz-bar-seq"
+                                  style="left:@(bar.Start)%;width:@(Visible(f.Ms, bar))%"></span>
+                        </div>
+                    </div>
+                }
+                <div class="vz-total">elapsed: <b>@Math.Min(f.Ms, 1200) ms</b></div>
+            </div>
+
+            <div class="vz-gantt-block">
+                <span class="vz-label">Concurrent — start all, then <code>await Task.WhenAll</code></span>
+                @foreach (var (bar, i) in Parallel.Select((b, i) => (b, i)))
+                {
+                    <div class="vz-bar-row">
+                        <span class="vz-bar-name">@bar.Name</span>
+                        <div class="vz-bar-track">
+                            <span class="vz-bar vz-bar-par"
+                                  style="left:@(bar.Start)%;width:@(Visible(f.Ms, bar))%"></span>
+                        </div>
+                    </div>
+                }
+                <div class="vz-total">elapsed: <b>@Math.Min(f.Ms, 300) ms</b></div>
+            </div>
+
+            <div class="vz-axis"><span>0 ms</span><span>600 ms</span><span>1200 ms</span></div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Neither version uses more than one thread — both are idle while the network works. "
+        + "The win comes from overlapping the waits, not from adding CPU.";
+
+    private record Bar(string Name, int Start, int Width);
+    private record Frame(int Ms);
+
+    // Percentages of a 1200 ms axis.
+    private static readonly Bar[] Sequential =
+    {
+        new("GetUser", 0, 25), new("GetOrders", 25, 25), new("GetCart", 50, 25), new("GetPrefs", 75, 25)
+    };
+
+    private static readonly Bar[] Parallel =
+    {
+        new("GetUser", 0, 25), new("GetOrders", 0, 25), new("GetCart", 0, 25), new("GetPrefs", 0, 25)
+    };
+
+    private static int Visible(int ms, Bar bar)
+    {
+        var pct = ms / 12;                      // 1200 ms → 100%
+        var drawn = pct - bar.Start;
+        return Math.Clamp(drawn, 0, bar.Width);
+    }
+
+    private static readonly Frame[] Frames =
+    {
+        new(0), new(300), new(600), new(900), new(1200)
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Four calls that do not depend on each other. Nothing has started yet.",
+        "After 300 ms the sequential version has finished exactly one call. The concurrent version has finished all four — it started them all before awaiting any of them.",
+        "The sequential version is on its second call. Each await stops the method until that one call returns, so the waits stack end to end.",
+        "Third call. The cost is 4 × latency, and it grows linearly with every call you add.",
+        "1200 ms versus 300 ms for the same work. The rule: await immediately only when the next call needs this call's result. Otherwise collect the Tasks and WhenAll them."
+    };
+}

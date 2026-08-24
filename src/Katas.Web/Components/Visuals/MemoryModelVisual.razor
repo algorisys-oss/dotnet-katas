@@ -1,0 +1,86 @@
+<VisualFrame Title="Why the flag-and-data pattern needs a barrier"
+             Subtitle="Store buffers, reordering, and what volatile actually buys"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-mm">
+            <div class="vz-mm-core">
+                <span class="vz-label">Core 0 — writer</span>
+                <pre class="vz-mini"><code>_data  = 42;
+_ready = true;</code></pre>
+                <div class="vz-mm-buf">
+                    <span class="vz-label">store buffer</span>
+                    @if (f.Buffer.Length == 0)
+                    {
+                        <span class="vz-empty">drained</span>
+                    }
+                    @foreach (var b in f.Buffer)
+                    {
+                        <span class="vz-chip">@b</span>
+                    }
+                </div>
+            </div>
+
+            <div class="vz-mm-mem">
+                <span class="vz-label">Shared memory</span>
+                <div class="vz-memcell"><code>_data</code><b>@f.Data</b></div>
+                <div class="vz-memcell"><code>_ready</code><b>@f.Ready</b></div>
+            </div>
+
+            <div class="vz-mm-core">
+                <span class="vz-label">Core 1 — reader</span>
+                <pre class="vz-mini"><code>while (!_ready) { }
+Use(_data);</code></pre>
+                <div class="vz-mm-saw">
+                    <span class="vz-label">what it observed</span>
+                    <span class="vz-chip @(f.Broken ? "vz-chip-bad" : "")">_ready = @f.SawReady</span>
+                    <span class="vz-chip @(f.Broken ? "vz-chip-bad" : "")">_data = @f.SawData</span>
+                </div>
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Marking _ready volatile inserts a release fence on the write and an acquire fence "
+        + "on the read, which forbids exactly this reordering. Interlocked and lock give "
+        + "you full fences for free.";
+
+    private record Frame(string[] Buffer, string Data, string Ready, string SawReady, string SawData,
+                         bool Broken, string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new(Array.Empty<string>(), "0", "false", "false", "—", false, null, ""),
+        new(new[] { "_data=42" }, "0", "false", "false", "—", false, null, ""),
+        new(new[] { "_data=42", "_ready=true" }, "0", "false", "false", "—", false, null, ""),
+        new(new[] { "_data=42" }, "0", "true", "false", "—", false,
+            "The store buffer drained out of order — _ready reached memory before _data. Nothing forbids this; the two writes are independent as far as the hardware and the JIT can tell.", "info"),
+        new(new[] { "_data=42" }, "0", "true", "true", "0", true,
+            "Core 1 sees _ready = true, exits the spin, and reads _data — getting 0. The 'impossible' state is live.", "bad"),
+        new(Array.Empty<string>(), "42", "true", "true", "0", true,
+            "_data lands a moment later, but the reader already used the stale 0. Torn logic, no exception, and it reproduces on ARM far more often than on x86.", "bad"),
+        new(Array.Empty<string>(), "42", "true", "true", "42", false,
+            "With volatile _ready, the release fence on the write forces _data to be visible first, and the acquire fence on the read stops the reader hoisting the load. Now the pairing holds.", "good")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Both fields start at their defaults. The writer intends: publish the data, then set the flag.",
+        "The write to _data goes into Core 0's store buffer, not straight to memory. This is what makes writes fast.",
+        "The write to _ready joins it. In program order _data is first — but the buffer is not required to drain in order, and the JIT was not required to keep that order either.",
+        "The flag becomes globally visible before the data does. Your source said otherwise; neither the ECMA-335 memory model nor the CPU promised to honour it.",
+        "The reader's spin loop exits on a true flag and then reads garbage. This is the classic double-checked-locking and lazy-init bug.",
+        "Memory eventually converges — but 'eventually' is no use to code that already read the wrong value.",
+        "volatile is not about caching or atomicity. It is about ordering: it constrains which reorderings the compiler and CPU may perform around that access."
+    };
+}

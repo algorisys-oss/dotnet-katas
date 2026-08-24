@@ -1,0 +1,40 @@
+@if (Resolved is not null)
+{
+    <DynamicComponent Type="Resolved" />
+}
+else
+{
+    <div class="visual visual-missing">
+        <strong>Unknown visualizer</strong>
+        <code>:::visual @Key</code>
+        <p>Known keys: @string.Join(", ", Registry.Keys.OrderBy(k => k))</p>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    private static readonly IReadOnlyDictionary<string, Type> Registry =
+        new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["thread-pool"] = typeof(ThreadPoolVisual),
+            ["async-state-machine"] = typeof(AsyncStateMachineVisual),
+            ["sync-context-deadlock"] = typeof(SyncContextDeadlockVisual),
+            ["race-condition"] = typeof(RaceConditionVisual),
+            ["sequential-vs-parallel"] = typeof(SequentialVsParallelVisual),
+            ["lock-contention"] = typeof(LockTimelineVisual),
+            ["memory-model"] = typeof(MemoryModelVisual),
+            ["channel-backpressure"] = typeof(ChannelBackpressureVisual),
+            ["cancellation"] = typeof(CancellationVisual),
+            ["gc-generations"] = typeof(GcGenerationsVisual),
+            ["stack-heap"] = typeof(StackHeapVisual),
+            ["partitioning"] = typeof(PartitioningVisual),
+            ["task-combinators"] = typeof(TaskCombinatorsVisual),
+            ["deferred-linq"] = typeof(DeferredLinqVisual)
+        };
+
+    /// <summary>Keys the markdown may reference. Kept public so a test can assert coverage.</summary>
+    public static IReadOnlyCollection<string> KnownKeys => (IReadOnlyCollection<string>)Registry.Keys;
+
+    private Type? Resolved => Registry.TryGetValue(Key ?? "", out var t) ? t : null;
+}

@@ -1,0 +1,101 @@
+@implements IDisposable
+
+<figure class="visual @(Wide ? "visual-wide" : "")">
+    <figcaption class="visual-head">
+        <div class="visual-titles">
+            <span class="visual-title">@Title</span>
+            @if (!string.IsNullOrWhiteSpace(Subtitle))
+            {
+                <span class="visual-subtitle">@Subtitle</span>
+            }
+        </div>
+
+        <div class="visual-controls">
+            <span class="visual-step">@(Step + 1)/@StepCount</span>
+            <button type="button" class="vbtn" title="Previous step" aria-label="Previous step"
+                    disabled="@(Step == 0)" @onclick="Prev">‹</button>
+            <button type="button" class="vbtn vbtn-play" title="@(Playing ? "Pause" : "Play")"
+                    aria-label="@(Playing ? "Pause" : "Play")" @onclick="TogglePlay">@(Playing ? "❚❚" : "▶")</button>
+            <button type="button" class="vbtn" title="Next step" aria-label="Next step"
+                    disabled="@(Step >= StepCount - 1)" @onclick="Next">›</button>
+            <button type="button" class="vbtn" title="Reset" aria-label="Reset" @onclick="Reset">↺</button>
+        </div>
+    </figcaption>
+
+    <div class="visual-track" role="progressbar" aria-valuemin="1" aria-valuemax="@StepCount" aria-valuenow="@(Step + 1)">
+        @for (var i = 0; i < StepCount; i++)
+        {
+            var idx = i;
+            <button type="button"
+                    class="visual-tick @(idx == Step ? "on" : idx < Step ? "past" : "")"
+                    title="Step @(idx + 1)"
+                    aria-label="Go to step @(idx + 1)"
+                    @onclick="() => GoTo(idx)"></button>
+        }
+    </div>
+
+    <div class="visual-stage">
+        @ChildContent(Step)
+    </div>
+
+    @if (Narration is { Length: > 0 })
+    {
+        <div class="visual-narration">
+            <span class="visual-narration-n">@(Step + 1)</span>
+            <p>@Narration[Math.Clamp(Step, 0, Narration.Length - 1)]</p>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Caption))
+    {
+        <p class="visual-caption">@Caption</p>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? Caption { get; set; }
+    [Parameter, EditorRequired] public int StepCount { get; set; }
+    [Parameter] public string[]? Narration { get; set; }
+    [Parameter] public int IntervalMs { get; set; } = 1300;
+    [Parameter] public bool Wide { get; set; }
+    [Parameter, EditorRequired] public RenderFragment<int> ChildContent { get; set; } = default!;
+
+    private int Step;
+    private bool Playing;
+    private System.Threading.Timer? _timer;
+
+    private void Prev() { Stop(); if (Step > 0) Step--; }
+    private void Next() { if (Step < StepCount - 1) Step++; else Stop(); }
+    private void Reset() { Stop(); Step = 0; }
+    private void GoTo(int i) { Stop(); Step = Math.Clamp(i, 0, StepCount - 1); }
+
+    private void TogglePlay()
+    {
+        if (Playing) { Stop(); return; }
+
+        if (Step >= StepCount - 1) Step = 0;
+        Playing = true;
+        _timer = new System.Threading.Timer(_ => _ = Tick(), null, IntervalMs, IntervalMs);
+    }
+
+    private async Task Tick()
+    {
+        await InvokeAsync(() =>
+        {
+            if (Step < StepCount - 1) Step++;
+            else Stop();
+            StateHasChanged();
+        });
+    }
+
+    private void Stop()
+    {
+        Playing = false;
+        _timer?.Dispose();
+        _timer = null;
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

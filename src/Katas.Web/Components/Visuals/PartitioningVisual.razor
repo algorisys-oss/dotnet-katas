@@ -1,0 +1,123 @@
+<VisualFrame Title="How Parallel.For splits work across cores"
+             Subtitle="Range partitioning, uneven items, and work stealing"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-part">
+            @foreach (var c in f.Cores)
+            {
+                <div class="vz-core">
+                    <div class="vz-core-head">
+                        <strong>@c.Name</strong>
+                        <span class="vz-core-state vz-@c.State">@c.State</span>
+                    </div>
+                    <div class="vz-core-items">
+                        @foreach (var it in c.Items)
+                        {
+                            <span class="vz-item vz-item-@it.Kind" style="height:@(it.Cost * 8)px" title="cost @it.Cost"></span>
+                        }
+                        @if (c.Items.Length == 0)
+                        {
+                            <span class="vz-empty">—</span>
+                        }
+                    </div>
+                    <span class="vz-core-total">work: @c.Items.Sum(i => i.Cost)</span>
+                </div>
+            }
+        </div>
+
+        <div class="vz-legend">
+            <span><i class="vz-dot vz-dot-pending"></i>pending</span>
+            <span><i class="vz-dot vz-dot-run"></i>running</span>
+            <span><i class="vz-dot vz-dot-done"></i>done</span>
+            <span><i class="vz-dot vz-dot-stolen"></i>stolen</span>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Range partitioning is chosen because it is cache-friendly and allocation-free, not "
+        + "because it balances. When per-item cost varies wildly, pass a Partitioner or "
+        + "sort the work first.";
+
+    private record Item(int Cost, string Kind);
+    private record Core(string Name, string State, Item[] Items);
+    private record Frame(Core[] Cores);
+
+    private static Item[] I(string kind, params int[] costs) => costs.Select(c => new Item(c, kind)).ToArray();
+
+    private static readonly Frame[] Frames =
+    {
+        new(new[]
+        {
+            new Core("Core 0", "idle", I("pending", 1, 1, 1)),
+            new Core("Core 1", "idle", I("pending", 1, 1, 1)),
+            new Core("Core 2", "idle", I("pending", 1, 1, 1)),
+            new Core("Core 3", "idle", I("pending", 1, 1, 1))
+        }),
+
+        new(new[]
+        {
+            new Core("Core 0", "running", I("run", 1, 1, 1)),
+            new Core("Core 1", "running", I("run", 1, 1, 1)),
+            new Core("Core 2", "running", I("run", 1, 1, 1)),
+            new Core("Core 3", "running", I("run", 1, 1, 1))
+        }),
+
+        new(new[]
+        {
+            new Core("Core 0", "done", I("done", 1, 1, 1)),
+            new Core("Core 1", "done", I("done", 1, 1, 1)),
+            new Core("Core 2", "done", I("done", 1, 1, 1)),
+            new Core("Core 3", "done", I("done", 1, 1, 1))
+        }),
+
+        new(new[]
+        {
+            new Core("Core 0", "idle", I("pending", 1, 1, 1)),
+            new Core("Core 1", "idle", I("pending", 1, 1, 1)),
+            new Core("Core 2", "idle", I("pending", 1, 1, 1)),
+            new Core("Core 3", "idle", I("pending", 8, 7, 6))
+        }),
+
+        new(new[]
+        {
+            new Core("Core 0", "done", I("done", 1, 1, 1)),
+            new Core("Core 1", "done", I("done", 1, 1, 1)),
+            new Core("Core 2", "done", I("done", 1, 1, 1)),
+            new Core("Core 3", "running", I("run", 8, 7, 6))
+        }),
+
+        new(new[]
+        {
+            new Core("Core 0", "stealing", I("stolen", 6)),
+            new Core("Core 1", "idle", Array.Empty<Item>()),
+            new Core("Core 2", "idle", Array.Empty<Item>()),
+            new Core("Core 3", "running", I("run", 8, 7))
+        }),
+
+        new(new[]
+        {
+            new Core("Core 0", "done", I("done", 6)),
+            new Core("Core 1", "done", I("done", 7)),
+            new Core("Core 2", "idle", Array.Empty<Item>()),
+            new Core("Core 3", "done", I("done", 8))
+        })
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Twelve items of equal cost, four cores. Parallel.For hands each worker a contiguous range — good for prefetching and false-sharing avoidance.",
+        "All four cores run their range concurrently. Speedup here is close to linear because the partitions are balanced.",
+        "Everything finishes at roughly the same moment. This is the case the docs show you.",
+        "Now the same twelve items, but the last three are eight times more expensive. Range partitioning is decided up front, before any cost is known.",
+        "Three cores finish almost immediately and go idle while Core 3 grinds. Wall-clock time is set by the slowest partition, so effective speedup collapses toward 1×.",
+        "The TPL's replicating range partitioner mitigates this: an idle worker steals the tail of a busy worker's range. It helps, but stealing has its own synchronisation cost and it cannot split an item already in progress.",
+        "Final state is better than no stealing, but still uneven. The real fixes are a chunked Partitioner, a smaller chunk size, or ordering the expensive items first so they start early."
+    };
+}

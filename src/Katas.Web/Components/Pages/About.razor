@@ -1,30 +1,62 @@
 @page "/about"
 
-<PageTitle>About – C#/.NET Interview Katas</PageTitle>
+<PageTitle>About – dotnet-katas</PageTitle>
 
 <h1>About</h1>
 
 <p>
-    <strong>C#/.NET Interview Katas</strong> is a growing library of .NET interview questions from top
-    product and service companies (Microsoft, Amazon, Razorpay, Flipkart, Swiggy, Zomato, Paytm,
-    Infosys, TCS, and others — India and abroad).
+    <strong>dotnet-katas</strong> is two learning tracks over the same subject: C# and the .NET
+    runtime. They answer different questions, so they are shaped differently.
 </p>
 
-<h2>What each kata contains</h2>
+<h2>Core &amp; Advanced</h2>
+<p>
+    An ordered ladder of phases, from what the CLR does with your IL up to lock-free
+    concurrency, read front to back. It exists to build the mental model — the question it
+    answers is <em>“how does this actually work?”</em>
+</p>
+<ul>
+    <li><strong>Concept</strong> — the mechanism, not the API surface.</li>
+    <li><strong>Key insight</strong> — one sentence worth remembering.</li>
+    <li><strong>Experiment</strong> — a snippet you can paste into a console app.</li>
+    <li><strong>Expected output</strong> — exactly what it prints, and why that is surprising.</li>
+    <li><strong>Interactive visualizers</strong> — step through the thread pool starving, the state
+        machine an <code>await</code> compiles into, a race condition losing an increment.</li>
+    <li><strong>Challenge, deep dive, common mistakes</strong> — how to push further and where people fall.</li>
+</ul>
+<p><a class="btn primary" href="/learn">Open the track</a></p>
+
+<h2>Interview Katas</h2>
+<p>
+    A searchable catalog of .NET interview questions reported at product and service companies
+    (Microsoft, Amazon, Razorpay, Flipkart, Swiggy, Zomato, Paytm, Infosys, TCS, and others —
+    India and abroad). The question it answers is <em>“what would I say on the spot?”</em>
+</p>
 <ul>
     <li><strong>Problem</strong> — framed the way an interviewer actually asks it.</li>
     <li><strong>Clarifying questions</strong> — what a strong candidate asks before writing code.</li>
     <li><strong>Solution</strong> — idiomatic C#, runnable as a real project.</li>
     <li><strong>Walkthrough</strong> — what the compiler / CLR / framework actually does.</li>
-    <li><strong>Tradeoffs &amp; alternatives</strong> — not "one right answer" but "why this wins here".</li>
+    <li><strong>Tradeoffs &amp; alternatives</strong> — not “one right answer” but “why this wins here”.</li>
     <li><strong>Follow-up questions &amp; common mistakes</strong> — the loop in the live interview.</li>
 </ul>
+<p><a class="btn primary" href="/catalog">Browse the catalog</a></p>
 
 <h2>How the site works</h2>
 <p>
-    The site is an ASP.NET Core Blazor Server app. Content lives as markdown in
-    <code>katas/&lt;topic&gt;/&lt;NNN-slug&gt;/README.md</code> with YAML frontmatter; each kata also
-    ships a <code>Solution/</code> and <code>Tests/</code> .NET project. Clicking <em>Run tests</em>
-    spawns <code>dotnet test</code> in the kata's <code>Tests/</code> folder and streams output
-    back to the browser.
+    An ASP.NET Core Blazor Server app. Both tracks are markdown with YAML frontmatter, loaded
+    from disk at startup.
 </p>
+<ul>
+    <li>
+        Core &amp; Advanced lives in <code>learn/phase-NN-slug/NNN-title.md</code>. A
+        <code>:::visual &lt;key&gt;</code> line in the body is replaced by an interactive Blazor
+        component at that point in the page.
+    </li>
+    <li>
+        Interview Katas live in <code>katas/&lt;topic&gt;/&lt;NNN-slug&gt;/README.md</code>,
+        each with a <code>Solution/</code> and <code>Tests/</code> .NET project. Clicking
+        <em>Run tests</em> spawns <code>dotnet test</code> in the kata's <code>Tests/</code>
+        folder and streams the output back to the browser.
+    </li>
+</ul>

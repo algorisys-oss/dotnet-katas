@@ -1,0 +1,123 @@
+<VisualFrame Title="The .NET thread pool under a blocking call"
+             Subtitle="4 worker threads · global queue · hill-climbing injection"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-pool">
+            <div class="vz-queue">
+                <span class="vz-label">Global queue</span>
+                <div class="vz-queue-items">
+                    @if (f.Queue.Length == 0)
+                    {
+                        <span class="vz-empty">empty</span>
+                    }
+                    @foreach (var q in f.Queue)
+                    {
+                        <span class="vz-chip">@q</span>
+                    }
+                </div>
+            </div>
+
+            <div class="vz-arrow-down">▼ dequeue</div>
+
+            <div class="vz-workers">
+                @foreach (var w in f.Workers)
+                {
+                    <div class="vz-worker vz-@w.State">
+                        <span class="vz-worker-name">@w.Name</span>
+                        <span class="vz-worker-job">@w.Job</span>
+                        <span class="vz-worker-state">@StateText(w.State)</span>
+                    </div>
+                }
+            </div>
+
+            <div class="vz-legend">
+                <span><i class="vz-dot vz-dot-run"></i>running</span>
+                <span><i class="vz-dot vz-dot-block"></i>blocked on I/O</span>
+                <span><i class="vz-dot vz-dot-idle"></i>idle</span>
+                <span><i class="vz-dot vz-dot-new"></i>injected by hill-climbing</span>
+            </div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Blocking a pool thread does not create a new one for free. The pool only injects "
+        + "extra threads roughly twice a second, so a burst of .Result calls stalls every "
+        + "queued work item behind it.";
+
+    private record Worker(string Name, string Job, string State);
+    private record Frame(string[] Queue, Worker[] Workers);
+
+    private static string StateText(string s) => s switch
+    {
+        "run" => "running",
+        "block" => "BLOCKED",
+        "new" => "injected",
+        _ => "idle"
+    };
+
+    private static Worker Idle(string n) => new(n, "—", "idle");
+
+    private static readonly Frame[] Frames =
+    {
+        new(new[] { "#1", "#2", "#3", "#4", "#5", "#6" },
+            new[] { Idle("W1"), Idle("W2"), Idle("W3"), Idle("W4") }),
+
+        new(new[] { "#5", "#6" },
+            new[]
+            {
+                new Worker("W1", "#1", "run"), new Worker("W2", "#2", "run"),
+                new Worker("W3", "#3", "run"), new Worker("W4", "#4", "run")
+            }),
+
+        new(new[] { "#5", "#6" },
+            new[]
+            {
+                new Worker("W1", "#1 .Result", "block"), new Worker("W2", "#2 .Result", "block"),
+                new Worker("W3", "#3 .Result", "block"), new Worker("W4", "#4 .Result", "block")
+            }),
+
+        new(new[] { "#5", "#6", "#7", "#8" },
+            new[]
+            {
+                new Worker("W1", "#1 .Result", "block"), new Worker("W2", "#2 .Result", "block"),
+                new Worker("W3", "#3 .Result", "block"), new Worker("W4", "#4 .Result", "block")
+            }),
+
+        new(new[] { "#6", "#7", "#8" },
+            new[]
+            {
+                new Worker("W1", "#1 .Result", "block"), new Worker("W2", "#2 .Result", "block"),
+                new Worker("W3", "#3 .Result", "block"), new Worker("W4", "#4 .Result", "block"),
+                new Worker("W5", "#5", "new")
+            }),
+
+        new(Array.Empty<string>(),
+            new[]
+            {
+                new Worker("W1", "#1 done", "run"), new Worker("W2", "#2 done", "run"),
+                new Worker("W3", "#3 done", "run"), new Worker("W4", "#4 done", "run"),
+                new Worker("W5", "#8", "run")
+            }),
+
+        new(Array.Empty<string>(),
+            new[] { Idle("W1"), Idle("W2"), Idle("W3"), Idle("W4"), Idle("W5") })
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Six work items are queued. The pool starts with one worker per core — four here — and all of them are idle.",
+        "Each worker dequeues an item and runs it. Two items are still waiting; that is normal and healthy.",
+        "Every running item calls task.Result. The thread does not return to the pool — it sits in a kernel wait. Four threads, four blocked.",
+        "New work keeps arriving. With every worker blocked there is nobody left to dequeue, so the queue grows. From outside this looks like a hang, not a slowdown.",
+        "The hill-climbing heuristic notices the queue is not draining and injects one extra thread — but only about twice a second. Recovery is on the order of seconds, not microseconds.",
+        "The I/O finally completes, the blocked threads unwind, and the backlog drains in a rush.",
+        "Everything is idle again. Nothing crashed — which is exactly why thread-pool starvation is so hard to diagnose from a stack trace."
+    };
+}

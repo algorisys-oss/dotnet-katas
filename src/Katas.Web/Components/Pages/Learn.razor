@@ -1,0 +1,170 @@
+@page "/learn"
+@page "/learn/{*slug}"
+@rendermode InteractiveServer
+@layout Katas.Web.Components.Layout.ShellLayout
+@using Katas.Core.Models
+@using Katas.Core.Services
+@using Katas.Web.Components.Shared
+@inject ILearnCatalog Catalog
+@inject IJSRuntime JS
+
+<PageTitle>@PageHeading — Core &amp; Advanced</PageTitle>
+
+<div class="learn-shell">
+    <aside class="learn-side">
+        <PhaseNav Phases="Catalog.Phases" ActiveKata="_kata" />
+    </aside>
+
+    <main class="learn-main">
+        @if (_kata is not null)
+        {
+            <article class="learn-kata">
+                <div class="learn-kata-head">
+                    <div class="learn-crumbs">
+                        <a href="/learn">Core &amp; Advanced</a>
+                        <span>/</span>
+                        <span>@(PhaseOf(_kata)?.Label ?? $"Phase {_kata.Phase:00}")</span>
+                    </div>
+
+                    <h1>@_kata.Title</h1>
+
+                    <div class="learn-meta">
+                        <span class="diff-badge diff-@_kata.Difficulty.ToSlug()">@_kata.Difficulty.DisplayName()</span>
+                        @if (_kata.EstimatedMinutes > 0)
+                        {
+                            <span class="learn-time">@_kata.EstimatedMinutes min</span>
+                        }
+                        @foreach (var t in _kata.Tags)
+                        {
+                            <span class="tag">@t</span>
+                        }
+                    </div>
+                </div>
+
+                <LearnKataBody Segments="_kata.Segments" />
+
+                <nav class="learn-pager">
+                    @if (_prev is not null)
+                    {
+                        <a class="pager-prev" href="/learn/@_prev.Id">
+                            <span>← Previous</span>
+                            <strong>@_prev.Title</strong>
+                        </a>
+                    }
+                    else
+                    {
+                        <span></span>
+                    }
+
+                    @if (_next is not null)
+                    {
+                        <a class="pager-next" href="/learn/@_next.Id">
+                            <span>Next →</span>
+                            <strong>@_next.Title</strong>
+                        </a>
+                    }
+                </nav>
+            </article>
+        }
+        else if (_notFound)
+        {
+            <article class="learn-kata">
+                <h1>Kata not found</h1>
+                <p>Nothing matches <code>@Slug</code>. <a href="/learn">Back to the track</a>.</p>
+            </article>
+        }
+        else
+        {
+            <article class="learn-index">
+                <header class="learn-index-hero">
+                    <h1>Core &amp; Advanced</h1>
+                    <p class="lede">
+                        A ladder through C# and the .NET runtime, bottom to top. Each kata is one
+                        idea: what it is, an experiment you can paste into a console app, the exact
+                        output it produces, and — where the runtime behaviour is the point — an
+                        interactive visualizer you can step through.
+                    </p>
+                    <div class="learn-index-stats">
+                        <div><strong>@Catalog.Phases.Count</strong> phases</div>
+                        <div><strong>@Catalog.All.Count</strong> katas</div>
+                        <div><strong>@Catalog.All.Sum(k => k.EstimatedMinutes)</strong> minutes</div>
+                        <div><strong>@Catalog.All.SelectMany(k => k.Visuals).Distinct().Count()</strong> visualizers</div>
+                    </div>
+                    @if (Catalog.All.Count > 0)
+                    {
+                        <a class="btn primary" href="/learn/@Catalog.All[0].Id">Start at the beginning →</a>
+                    }
+                </header>
+
+                @foreach (var phase in Catalog.Phases)
+                {
+                    <section class="learn-phase">
+                        <h2><span class="phase-num-big">@phase.Number.ToString("00")</span> @phase.Title</h2>
+                        @if (!string.IsNullOrWhiteSpace(phase.Summary))
+                        {
+                            <p class="muted">@phase.Summary</p>
+                        }
+                        <ol class="learn-phase-list">
+                            @foreach (var k in phase.Katas)
+                            {
+                                <li>
+                                    <a href="/learn/@k.Id">
+                                        <span class="learn-phase-seq">@k.Sequence.ToString("000")</span>
+                                        <span class="learn-phase-title">@k.Title</span>
+                                        <span class="learn-phase-tail">
+                                            <i class="diff-dot diff-@k.Difficulty.ToSlug()"></i>
+                                            @if (k.Visuals.Count > 0)
+                                            {
+                                                <span class="has-visual" title="@k.Visuals.Count interactive visualizer(s)">◈</span>
+                                            }
+                                            <span class="learn-phase-min">@k.EstimatedMinutes m</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            }
+                        </ol>
+                    </section>
+                }
+            </article>
+        }
+    </main>
+</div>
+
+@code {
+    [Parameter] public string? Slug { get; set; }
+
+    private LearnKata? _kata;
+    private LearnKata? _next;
+    private LearnKata? _prev;
+    private bool _notFound;
+
+    private string PageHeading => _kata?.Title ?? "Core & Advanced";
+
+    private LearnPhase? PhaseOf(LearnKata k) => Catalog.GetPhase(k.Phase);
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Slug))
+        {
+            _kata = _next = _prev = null;
+            _notFound = false;
+            return;
+        }
+
+        _kata = Catalog.GetById(Slug.Trim('/'));
+        _notFound = _kata is null;
+        _next = _kata is null ? null : Catalog.Next(_kata);
+        _prev = _kata is null ? null : Catalog.Previous(_kata);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_kata is null) return;
+        try
+        {
+            await JS.InvokeVoidAsync("Prism.highlightAll");
+        }
+        catch (JSDisconnectedException) { /* circuit closing */ }
+        catch (TaskCanceledException) { /* navigated away mid-call */ }
+    }
+}

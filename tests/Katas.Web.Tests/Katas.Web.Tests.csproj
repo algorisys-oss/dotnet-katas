@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Katas.Core\Katas.Core.csproj" />
+    <ProjectReference Include="..\..\src\Katas.Web\Katas.Web.csproj" />
   </ItemGroup>
 
 </Project>

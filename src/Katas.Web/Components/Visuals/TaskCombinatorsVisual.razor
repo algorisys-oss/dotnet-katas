@@ -1,0 +1,93 @@
+<VisualFrame Title="WhenAll, WhenAny, and where the exceptions go"
+             Subtitle="Three tasks: one succeeds, two fail"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-comb">
+            <div class="vz-comb-tasks">
+                @foreach (var t in f.Tasks)
+                {
+                    <div class="vz-task vz-@t.State">
+                        <strong>@t.Name</strong>
+                        <span>@TaskText(t.State)</span>
+                    </div>
+                }
+            </div>
+
+            <div class="vz-comb-arrow">▼</div>
+
+            <div class="vz-comb-result vz-@f.ResultState">
+                <span class="vz-label">@f.Combinator</span>
+                <strong>@f.Result</strong>
+                @if (!string.IsNullOrEmpty(f.Detail))
+                {
+                    <code>@f.Detail</code>
+                }
+            </div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "await on a faulted Task rethrows the FIRST inner exception, not the AggregateException. "
+        + "To see them all, catch and inspect the Task's own Exception property.";
+
+    private static string TaskText(string s) => s switch
+    {
+        "run" => "running",
+        "ok" => "RanToCompletion",
+        "fail" => "Faulted",
+        _ => "created"
+    };
+
+    private record T(string Name, string State);
+    private record Frame(T[] Tasks, string Combinator, string Result, string ResultState, string Detail);
+
+    private static readonly Frame[] Frames =
+    {
+        new(new[] { new T("GetUser", "run"), new T("GetOrders", "run"), new T("GetCart", "run") },
+            "await Task.WhenAll(...)", "pending", "run", ""),
+
+        new(new[] { new T("GetUser", "ok"), new T("GetOrders", "run"), new T("GetCart", "run") },
+            "await Task.WhenAll(...)", "pending — still waiting on 2", "run", ""),
+
+        new(new[] { new T("GetUser", "ok"), new T("GetOrders", "fail"), new T("GetCart", "run") },
+            "await Task.WhenAll(...)", "pending — WhenAll does NOT short-circuit", "run",
+            "GetCart keeps running; the failure is recorded, not propagated yet"),
+
+        new(new[] { new T("GetUser", "ok"), new T("GetOrders", "fail"), new T("GetCart", "fail") },
+            "await Task.WhenAll(...)", "throws TimeoutException", "fail",
+            "the first fault only — the SqlException from GetCart is hidden"),
+
+        new(new[] { new T("GetUser", "ok"), new T("GetOrders", "fail"), new T("GetCart", "fail") },
+            "catch { all = task.Exception! }", "AggregateException (2 inner)", "info",
+            "TimeoutException + SqlException — capture the Task to see both"),
+
+        new(new[] { new T("GetUser", "run"), new T("GetOrders", "run"), new T("GetCart", "run") },
+            "await Task.WhenAny(...)", "pending", "run", ""),
+
+        new(new[] { new T("GetUser", "ok"), new T("GetOrders", "run"), new T("GetCart", "run") },
+            "await Task.WhenAny(...)", "returns GetUser's Task", "ok",
+            "the other two are STILL RUNNING — WhenAny cancels nothing"),
+
+        new(new[] { new T("GetUser", "ok"), new T("GetOrders", "fail"), new T("GetCart", "fail") },
+            "unobserved", "2 faulted tasks nobody awaited", "fail",
+            "harmless since .NET 4.5, but the work and its side effects still happened")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Three independent tasks, already started. WhenAll returns a Task that completes when the last of them does.",
+        "One finishes. WhenAll is still pending — it waits for every task, successful or not.",
+        "GetOrders faults. This is the part people get wrong: WhenAll does not abandon the others. It records the fault and keeps waiting.",
+        "All three have settled. Awaiting the WhenAll task rethrows — but await unwraps the AggregateException and throws only the first inner exception, so your catch block sees TimeoutException and never hears about the SqlException.",
+        "If you need every failure, hold onto the combined Task and read its Exception property inside the catch. That is the AggregateException with both faults intact.",
+        "Same three tasks, now under WhenAny, which completes as soon as the first one settles.",
+        "WhenAny hands back the Task that finished first — you still have to await it to get the value or its exception. Critically, it does not cancel the losers. Pair it with a CancellationTokenSource if you want them stopped.",
+        "The abandoned tasks eventually fault with nobody watching. Since .NET 4.5 unobserved exceptions no longer crash the process, but the timeouts, retries, and writes those tasks performed all really happened."
+    };
+}

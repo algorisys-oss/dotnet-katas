@@ -1,0 +1,133 @@
+@page "/"
+@layout Katas.Web.Components.Layout.ShellLayout
+@using Katas.Core.Models
+@using Katas.Core.Services
+@inject IKataCatalog Interview
+@inject ILearnCatalog Learn
+
+<PageTitle>dotnet-katas — learn C# and .NET, kata by kata</PageTitle>
+
+<section class="landing-hero">
+    <h1>Two ways in.</h1>
+    <p class="landing-lede">
+        One track builds the mental model from the ground up — the CLR, the thread pool,
+        the state machine an <code>await</code> compiles into. The other drills the
+        questions real interviewers ask. Start wherever you are.
+    </p>
+</section>
+
+<section class="landing-cards">
+    <a class="landing-card landing-card-learn" href="/learn">
+        <div class="landing-card-top">
+            <span class="landing-card-kicker">Track 01</span>
+            <span class="landing-card-badge">@LearnCount katas · @PhaseCount phases</span>
+        </div>
+
+        <h2>Core &amp; Advanced</h2>
+        <p class="landing-card-lede">
+            A ladder from the C# type system up to lock-free concurrency. Every kata is
+            one idea: a concept, a runnable experiment, the exact output it produces, and
+            an <strong>interactive visualizer</strong> that animates what the runtime is
+            really doing.
+        </p>
+
+        <ul class="landing-card-list">
+            @foreach (var line in LearnHighlights)
+            {
+                <li>@line</li>
+            }
+        </ul>
+
+        <div class="landing-card-phases">
+            @foreach (var p in Learn.Phases)
+            {
+                <span class="phase-chip" title="@p.Katas.Count kata(s)">@p.Number.ToString("00") @p.Title</span>
+            }
+        </div>
+
+        <span class="landing-card-cta">Start at phase 00 <span class="arrow">→</span></span>
+    </a>
+
+    <a class="landing-card landing-card-interview" href="/interview">
+        <div class="landing-card-top">
+            <span class="landing-card-kicker">Track 02</span>
+            <span class="landing-card-badge">@InterviewCount katas · @CompanyCount companies</span>
+        </div>
+
+        <h2>Interview Katas</h2>
+        <p class="landing-card-lede">
+            Real .NET interview questions from product and service companies in India and
+            abroad. Each one ships a reference solution, a walkthrough of what the CLR
+            actually does, the tradeoffs an interviewer will probe — and
+            <strong>xUnit tests you can run in the browser</strong>.
+        </p>
+
+        <ul class="landing-card-list">
+            @foreach (var line in InterviewHighlights)
+            {
+                <li>@line</li>
+            }
+        </ul>
+
+        <div class="landing-card-phases">
+            @foreach (var topic in Enum.GetValues<Topic>())
+            {
+                var count = Interview.Query(new KataFilter(Topic: topic)).Count;
+                <span class="phase-chip" title="@count kata(s)">@topic.DisplayName()</span>
+            }
+        </div>
+
+        <div class="landing-card-phases">
+            @foreach (var t in Tracks.All)
+            {
+                var count = Interview.Query(new KataFilter(Track: t.Track)).Count;
+                <span class="phase-chip" title="@count kata(s)">@t.Emoji @t.Name</span>
+            }
+        </div>
+
+        <span class="landing-card-cta">Browse the catalog <span class="arrow">→</span></span>
+    </a>
+</section>
+
+<section class="landing-diff">
+    <h2>Which one?</h2>
+    <table class="landing-table">
+        <thead>
+            <tr><th></th><th>Core &amp; Advanced</th><th>Interview Katas</th></tr>
+        </thead>
+        <tbody>
+            <tr><th>Shape</th><td>Ordered phases, read top to bottom</td><td>Searchable catalog, dip in anywhere</td></tr>
+            <tr><th>Question</th><td>“How does this actually work?”</td><td>“What would I answer on the spot?”</td></tr>
+            <tr><th>Code</th><td>Experiment snippet + stated output</td><td>Solution project + xUnit tests you run</td></tr>
+            <tr><th>Visuals</th><td>Interactive runtime visualizers</td><td>Walkthrough prose and diagrams</td></tr>
+            <tr><th>Use it when</th><td>Building the model from scratch</td><td>Two weeks out from an interview</td></tr>
+        </tbody>
+    </table>
+</section>
+
+@code {
+    private int LearnCount => Learn.All.Count;
+    private int PhaseCount => Learn.Phases.Count;
+    private int InterviewCount => Interview.All.Count;
+    private int CompanyCount => Interview.AllCompanies().Count;
+
+    private static readonly string[] LearnHighlights =
+    {
+        "Threads, the thread pool, and why starvation looks like a hang",
+        "async / await desugared into the state machine the compiler emits",
+        "Tasks, continuations, WhenAll / WhenAny, ValueTask, cancellation",
+        "Parallel.For, PLINQ, partitioning, and when parallel loses",
+        "Locks, Interlocked, memory barriers, and the .NET memory model",
+        "Channels, concurrent collections, and backpressure"
+    };
+
+    private static readonly string[] InterviewHighlights =
+    {
+        "Tiered by experience — fresher through architect",
+        "Tagged with the companies that asked it",
+        "Clarifying questions, tradeoffs, and the follow-up you'll get",
+        "Common mistakes that sink candidates live",
+        "A reference solution project, plus xUnit tests you run in the browser",
+        "Filterable by topic, difficulty, company, tag, and skill tier"
+    };
+}

@@ -1,0 +1,113 @@
+<VisualFrame Title="The .Result deadlock, and how ConfigureAwait(false) breaks it"
+             Subtitle="One captured SynchronizationContext, one blocked thread"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-deadlock">
+            <div class="vz-lane">
+                <span class="vz-label">UI / request thread</span>
+                <div class="vz-box vz-@f.UiState">
+                    <strong>@f.UiTitle</strong>
+                    <code>@f.UiCode</code>
+                </div>
+            </div>
+
+            <div class="vz-lane">
+                <span class="vz-label">SynchronizationContext queue</span>
+                <div class="vz-ctx-queue">
+                    @if (f.Queue.Length == 0)
+                    {
+                        <span class="vz-empty">empty</span>
+                    }
+                    @foreach (var q in f.Queue)
+                    {
+                        <span class="vz-chip vz-chip-wait">@q</span>
+                    }
+                </div>
+                <p class="vz-note">Only the thread above ever drains this queue.</p>
+            </div>
+
+            <div class="vz-lane">
+                <span class="vz-label">Background work</span>
+                <div class="vz-box vz-@f.BgState">
+                    <strong>@f.BgTitle</strong>
+                    <code>@f.BgCode</code>
+                </div>
+            </div>
+
+            @if (f.Verdict is not null)
+            {
+                <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+            }
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "The cycle is: the thread waits for the Task, the Task waits for its continuation, "
+        + "the continuation waits for the thread. ConfigureAwait(false) removes the third "
+        + "edge by letting the continuation run anywhere.";
+
+    private record Frame(
+        string UiTitle, string UiCode, string UiState,
+        string[] Queue,
+        string BgTitle, string BgCode, string BgState,
+        string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new("Running", "var r = GetAsync().Result;", "run",
+            Array.Empty<string>(),
+            "Not started", "—", "idle", null, ""),
+
+        new("Running", "GetAsync() called", "run",
+            Array.Empty<string>(),
+            "GetAsync running", "await Http.GetAsync(url)", "run", null, ""),
+
+        new("Running", "GetAsync() returned an incomplete Task", "run",
+            Array.Empty<string>(),
+            "Suspended at await", "context captured ✓", "wait",
+            "The await captured the UI SynchronizationContext. Its continuation is now promised to this one thread.", "info"),
+
+        new("BLOCKED", ".Result — sitting in a kernel wait", "block",
+            Array.Empty<string>(),
+            "Suspended at await", "socket read in flight", "wait", null, ""),
+
+        new("BLOCKED", ".Result — still waiting", "block",
+            new[] { "resume GetAsync()" },
+            "I/O complete", "Post(continuation) → UI queue", "done",
+            "The continuation is queued to the context. Someone must pump the queue for it to run.", "info"),
+
+        new("BLOCKED", "cannot pump — it is inside .Result", "block",
+            new[] { "resume GetAsync()" },
+            "Waiting for its continuation", "never resumes", "wait",
+            "DEADLOCK. The thread waits for the Task. The Task waits for the queued continuation. The continuation waits for the thread.", "bad"),
+
+        new("Running", "var r = await GetAsync();", "run",
+            Array.Empty<string>(),
+            "Suspended at await", ".ConfigureAwait(false)", "wait",
+            "Fix A: ConfigureAwait(false) tells the awaiter not to capture the context, so the continuation is free to run on any pool thread.", "good"),
+
+        new("Free — pumping messages", "await released the thread", "idle",
+            Array.Empty<string>(),
+            "Resumed on pool thread", "returns result", "done",
+            "Fix B, and the better one: await all the way up. Never block on async code — the thread is only useful when it is not waiting.", "good")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "A synchronous caller on a thread that owns a SynchronizationContext — a WPF/WinForms UI thread, or classic ASP.NET — calls an async method and blocks on .Result.",
+        "The async method starts running synchronously on that same thread, right up to its first await.",
+        "At the await, the awaiter captures SynchronizationContext.Current. That is a promise: 'when this completes, resume me on that context.'",
+        "GetAsync returns an incomplete Task. .Result blocks the thread in a kernel wait. That thread is now doing nothing except waiting — including no message pumping.",
+        "The network I/O finishes. The awaiter honours its promise and Posts the continuation to the captured context's queue instead of running it inline.",
+        "Nobody drains the queue, because the only thread that can is blocked in .Result waiting for the very Task that continuation would complete. Perfect cycle, no exception, no CPU burn — just a hang.",
+        "ConfigureAwait(false) makes the awaiter skip the capture. The continuation runs on a thread-pool thread, the Task completes, and .Result returns. The deadlock is gone.",
+        "ConfigureAwait(false) treats the symptom. The real fix is to not block: make the caller async and await. Then the thread is never held hostage in the first place."
+    };
+}

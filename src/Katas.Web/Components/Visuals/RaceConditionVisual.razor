@@ -1,0 +1,81 @@
+<VisualFrame Title="Why count++ loses increments"
+             Subtitle="One C# operator, three IL instructions, two threads"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-race">
+            <div class="vz-race-thread @(f.Active == "A" ? "on" : "")">
+                <span class="vz-label">Thread A</span>
+                @foreach (var (op, i) in Ops.Select((o, i) => (o, i)))
+                {
+                    <div class="vz-op @(f.Active == "A" && f.PcA == i ? "on" : f.PcA > i ? "past" : "")"><code>@op</code></div>
+                }
+                <div class="vz-reg">local copy: <b>@Show(f.RegA)</b></div>
+            </div>
+
+            <div class="vz-race-mem">
+                <span class="vz-label">Shared field</span>
+                <div class="vz-memcell @(f.Wrote ? "flash" : "")">
+                    <code>_count</code>
+                    <b>@f.Memory</b>
+                </div>
+            </div>
+
+            <div class="vz-race-thread @(f.Active == "B" ? "on" : "")">
+                <span class="vz-label">Thread B</span>
+                @foreach (var (op, i) in Ops.Select((o, i) => (o, i)))
+                {
+                    <div class="vz-op @(f.Active == "B" && f.PcB == i ? "on" : f.PcB > i ? "past" : "")"><code>@op</code></div>
+                }
+                <div class="vz-reg">local copy: <b>@Show(f.RegB)</b></div>
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Two increments, one survivor. Interlocked.Increment(ref _count) collapses all "
+        + "three steps into a single atomic instruction, so no interleaving can lose a write.";
+
+    private static readonly string[] Ops = { "ldfld _count   // read", "add 1          // modify", "stfld _count   // write" };
+
+    private static string Show(int? v) => v?.ToString() ?? "—";
+
+    private record Frame(string Active, int PcA, int PcB, int? RegA, int? RegB, int Memory,
+                         bool Wrote, string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new("", -1, -1, null, null, 0, false, null, ""),
+        new("A", 0, -1, 0, null, 0, false, null, ""),
+        new("A", 1, -1, 1, null, 0, false, null, ""),
+        new("B", 3, 0, 1, 0, 0, false,
+            "Thread A is pre-empted here — after reading, before writing. This window is the whole bug.", "info"),
+        new("B", 3, 1, 1, 1, 0, false, null, ""),
+        new("B", 3, 2, 1, 1, 1, true, null, ""),
+        new("A", 2, 3, 1, 1, 1, false, null, ""),
+        new("A", 3, 3, 1, 1, 1, true,
+            "Final value: 1. Two increments ran, one increment survived. No exception, no crash — just a wrong number.", "bad")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "_count starts at 0. Two threads will each run _count++ exactly once, so the answer must be 2.",
+        "Thread A reads _count into a local. It sees 0.",
+        "Thread A adds 1 in its own local copy. Shared memory is still 0 — nothing has been published yet.",
+        "The scheduler pre-empts A between the read and the write. It is allowed to; nothing said this sequence was atomic.",
+        "Thread B reads 0 — the stale value, because A never wrote its 1 — and adds 1 in its own copy.",
+        "Thread B writes 1 back to the field. From B's point of view everything is correct.",
+        "Thread A resumes with its now-stale local of 1 and writes it.",
+        "A's write overwrites B's with the same value. Two increments produced one. On x86 this is rare enough to pass every test you write and fail in production."
+    };
+}

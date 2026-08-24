@@ -1,0 +1,43 @@
+@using Katas.Core.Models
+
+<nav class="phase-nav">
+    <div class="phase-nav-head">
+        <a href="/learn"><strong>Core &amp; Advanced</strong></a>
+        <span>@Phases.Sum(p => p.Katas.Count) katas · @Phases.Count phases</span>
+    </div>
+
+    <div class="phase-nav-list">
+        @foreach (var phase in Phases)
+        {
+            var open = ActiveKata is null ? phase.Number == Phases[0].Number : ActiveKata.Phase == phase.Number;
+            <details class="phase-group" open="@open">
+                <summary>
+                    <span class="phase-num">@phase.Number.ToString("00")</span>
+                    <span class="phase-title">@phase.Title</span>
+                    <span class="phase-count">@phase.Katas.Count</span>
+                </summary>
+                <ul>
+                    @foreach (var k in phase.Katas)
+                    {
+                        <li>
+                            <a class="phase-kata @(ActiveKata?.Id == k.Id ? "on" : "")" href="/learn/@k.Id">
+                                <i class="diff-dot diff-@k.Difficulty.ToSlug()" title="@k.Difficulty.DisplayName()"></i>
+                                <span class="phase-kata-seq">@k.Sequence.ToString("000")</span>
+                                <span class="phase-kata-title">@k.Title</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+    </div>
+
+    <div class="phase-nav-foot">
+        <a href="/interview">Interview Katas →</a>
+    </div>
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LearnPhase> Phases { get; set; } = Array.Empty<LearnPhase>();
+    [Parameter] public LearnKata? ActiveKata { get; set; }
+}

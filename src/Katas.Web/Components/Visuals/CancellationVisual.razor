@@ -1,0 +1,115 @@
+<VisualFrame Title="How one cancel reaches every awaiting operation"
+             Subtitle="CancellationTokenSource, linked sources, and cooperative checks"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-tree">
+            <div class="vz-node vz-@f.RootState">
+                <span class="vz-node-kind">CancellationTokenSource</span>
+                <strong>request aborted / timeout</strong>
+                <span class="vz-node-state">IsCancellationRequested = @(f.RootState == "cancelled" ? "true" : "false")</span>
+            </div>
+
+            <div class="vz-tree-edges">
+                <span class="vz-edge @(f.RootState == "cancelled" ? "on" : "")"></span>
+                <span class="vz-edge @(f.RootState == "cancelled" ? "on" : "")"></span>
+                <span class="vz-edge @(f.RootState == "cancelled" ? "on" : "")"></span>
+            </div>
+
+            <div class="vz-node-row">
+                @foreach (var n in f.Children)
+                {
+                    <div class="vz-node vz-@n.State">
+                        <span class="vz-node-kind">@n.Kind</span>
+                        <strong>@n.Name</strong>
+                        <span class="vz-node-state">@ChildText(n.State)</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Cancellation is cooperative. The token never stops a thread — it flips a flag and "
+        + "fires callbacks. Code that never checks the token, or swallows "
+        + "OperationCanceledException, silently opts out.";
+
+    private static string ChildText(string s) => s switch
+    {
+        "run" => "running",
+        "cancelled" => "OperationCanceledException",
+        "ignored" => "still running — never checks the token",
+        _ => "not started"
+    };
+
+    private record Node(string Kind, string Name, string State);
+    private record Frame(string RootState, Node[] Children, string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new("live", new[]
+        {
+            new Node("HttpClient", "GetAsync(url, ct)", "idle"),
+            new Node("Channel", "ReadAsync(ct)", "idle"),
+            new Node("CPU loop", "foreach (var row in rows)", "idle")
+        }, null, ""),
+
+        new("live", new[]
+        {
+            new Node("HttpClient", "GetAsync(url, ct)", "run"),
+            new Node("Channel", "ReadAsync(ct)", "run"),
+            new Node("CPU loop", "foreach (var row in rows)", "run")
+        }, null, ""),
+
+        new("cancelled", new[]
+        {
+            new Node("HttpClient", "GetAsync(url, ct)", "run"),
+            new Node("Channel", "ReadAsync(ct)", "run"),
+            new Node("CPU loop", "foreach (var row in rows)", "run")
+        },
+        "Cancel() sets the flag and synchronously runs every registered callback on the calling thread.", "info"),
+
+        new("cancelled", new[]
+        {
+            new Node("HttpClient", "GetAsync(url, ct)", "cancelled"),
+            new Node("Channel", "ReadAsync(ct)", "cancelled"),
+            new Node("CPU loop", "foreach (var row in rows)", "run")
+        }, null, ""),
+
+        new("cancelled", new[]
+        {
+            new Node("HttpClient", "GetAsync(url, ct)", "cancelled"),
+            new Node("Channel", "ReadAsync(ct)", "cancelled"),
+            new Node("CPU loop", "foreach (var row in rows)", "ignored")
+        },
+        "The CPU loop was never handed the token, so it runs to completion regardless. The request is 'cancelled' and the server is still burning a core on it.", "bad"),
+
+        new("cancelled", new[]
+        {
+            new Node("HttpClient", "GetAsync(url, ct)", "cancelled"),
+            new Node("Channel", "ReadAsync(ct)", "cancelled"),
+            new Node("CPU loop", "ct.ThrowIfCancellationRequested()", "cancelled")
+        },
+        "One ThrowIfCancellationRequested() per iteration closes the gap. Every await and every loop is a cancellation point you have to opt into.", "good")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "One CancellationTokenSource, its token threaded into three operations. Nothing has started.",
+        "All three are in flight. The token is just a struct wrapping a reference to the source's state — passing it costs nothing.",
+        "The client disconnects and Cancel() fires. Note that Cancel() itself runs the callbacks; if one of them throws, the rest still run and the exceptions aggregate.",
+        "The two token-aware awaits complete as cancelled and throw OperationCanceledException — the awaiting code unwinds immediately.",
+        "The CPU-bound loop is the leak. Cancellation cannot pre-empt a running thread; it can only make code that asks find out.",
+        "Now every layer honours the same token. This is why the token belongs in the signature of anything that can take a while — it is the only way the request can be made to stop."
+    };
+}

@@ -1,0 +1,28 @@
+@using Katas.Core.Models
+@using Katas.Core.Services
+@using Katas.Web.Components.Visuals
+@inject MarkdownRenderer Markdown
+
+<div class="learn-body">
+    @foreach (var segment in Segments)
+    {
+        switch (segment)
+        {
+            case KataSegment.Prose prose:
+                <div class="learn-prose">@((MarkupString)Markdown.ToHtml(prose.Markdown))</div>
+                break;
+
+            case KataSegment.Visual visual:
+                <VisualHost Key="@visual.Key" />
+                if (!string.IsNullOrWhiteSpace(visual.Caption))
+                {
+                    <p class="visual-extra-caption">@visual.Caption</p>
+                }
+                break;
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<KataSegment> Segments { get; set; } = Array.Empty<KataSegment>();
+}

@@ -1,0 +1,108 @@
+<VisualFrame Title="Lock contention and the convoy"
+             Subtitle="Three threads, one Monitor, a long critical section"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-lock">
+            <div class="vz-lock-obj">
+                <span class="vz-label">lock (_gate)</span>
+                <div class="vz-lock-badge vz-@(f.Owner is null ? "free" : "held")">
+                    @(f.Owner is null ? "free" : $"held by {f.Owner}")
+                </div>
+                <div class="vz-lock-wait">
+                    <span class="vz-label">wait queue</span>
+                    @if (f.Waiting.Length == 0)
+                    {
+                        <span class="vz-empty">nobody</span>
+                    }
+                    @foreach (var w in f.Waiting)
+                    {
+                        <span class="vz-chip vz-chip-wait">@w</span>
+                    }
+                </div>
+            </div>
+
+            <div class="vz-lock-threads">
+                @foreach (var t in f.Threads)
+                {
+                    <div class="vz-thread-row2 vz-@t.State">
+                        <span class="vz-thread-name">@t.Name</span>
+                        <span class="vz-thread-act">@t.Action</span>
+                        <span class="vz-thread-tag">@StateText(t.State)</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Throughput inside a lock is capped at one thread, no matter how many cores you "
+        + "buy. Shrink the critical section, or replace it with Interlocked or an "
+        + "immutable swap.";
+
+    private static string StateText(string s) => s switch
+    {
+        "run" => "in critical section",
+        "spin" => "spinning",
+        "block" => "parked (kernel wait)",
+        "done" => "done",
+        _ => "working"
+    };
+
+    private record Th(string Name, string Action, string State);
+    private record Frame(string? Owner, string[] Waiting, Th[] Threads);
+
+    private static readonly Frame[] Frames =
+    {
+        new(null, Array.Empty<string>(), new[]
+        {
+            new Th("T1", "computing", "work"), new Th("T2", "computing", "work"), new Th("T3", "computing", "work")
+        }),
+
+        new("T1", Array.Empty<string>(), new[]
+        {
+            new Th("T1", "_total += x", "run"), new Th("T2", "computing", "work"), new Th("T3", "computing", "work")
+        }),
+
+        new("T1", Array.Empty<string>(), new[]
+        {
+            new Th("T1", "_total += x", "run"), new Th("T2", "trying to enter", "spin"), new Th("T3", "computing", "work")
+        }),
+
+        new("T1", new[] { "T2", "T3" }, new[]
+        {
+            new Th("T1", "_total += x", "run"), new Th("T2", "gave up spinning", "block"), new Th("T3", "gave up spinning", "block")
+        }),
+
+        new("T2", new[] { "T3" }, new[]
+        {
+            new Th("T1", "released", "done"), new Th("T2", "_total += x", "run"), new Th("T3", "still parked", "block")
+        }),
+
+        new("T3", Array.Empty<string>(), new[]
+        {
+            new Th("T1", "released", "done"), new Th("T2", "released", "done"), new Th("T3", "_total += x", "run")
+        }),
+
+        new(null, Array.Empty<string>(), new[]
+        {
+            new Th("T1", "done", "done"), new Th("T2", "done", "done"), new Th("T3", "done", "done")
+        })
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Three threads doing independent work in parallel. This part scales with cores.",
+        "T1 reaches the lock and takes it uncontended. On .NET that is a cheap CAS on the object header — tens of nanoseconds, no kernel involved.",
+        "T2 arrives and finds the lock held. It does not park immediately: Monitor spins briefly, betting the holder will release within a few hundred cycles.",
+        "T1 is still inside. Both waiters exhaust their spin budget and park in a kernel wait. That transition costs roughly a microsecond each way — a thousand times the uncontended case.",
+        "T1 releases and the OS wakes T2. Notice what the timeline now is: strictly one thread at a time through this section, plus wake-up latency between each.",
+        "T3's turn. The three threads have been serialised. The wider critical section is, the closer the whole program gets to single-threaded.",
+        "All done. Adding a fourth core would not have helped: the lock, not the CPU, was the bottleneck."
+    };
+}

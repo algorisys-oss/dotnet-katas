@@ -1,0 +1,87 @@
+<VisualFrame Title="A bounded Channel applying backpressure"
+             Subtitle="Fast producer, slow consumer, capacity 4"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-chan">
+            <div class="vz-chan-side vz-@f.ProducerState">
+                <span class="vz-label">Producer</span>
+                <strong>@ActorText(f.ProducerState)</strong>
+                <code>await writer.WriteAsync(item)</code>
+                <span class="vz-count">written: @f.Written</span>
+            </div>
+
+            <div class="vz-chan-buf">
+                <span class="vz-label">Channel buffer · capacity 4</span>
+                <div class="vz-slots">
+                    @for (var i = 0; i < 4; i++)
+                    {
+                        var filled = i < f.Buffered;
+                        <span class="vz-slot @(filled ? "on" : "")">@(filled ? "▣" : "▢")</span>
+                    }
+                </div>
+                <span class="vz-count">@f.Buffered / 4</span>
+            </div>
+
+            <div class="vz-chan-side vz-@f.ConsumerState">
+                <span class="vz-label">Consumer</span>
+                <strong>@ActorText(f.ConsumerState)</strong>
+                <code>await foreach (var i in reader.ReadAllAsync())</code>
+                <span class="vz-count">consumed: @f.Consumed</span>
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "An unbounded channel would have accepted every item and grown the heap until the "
+        + "process died. Bounding it converts a memory leak into a throughput limit — the "
+        + "failure mode you can actually reason about.";
+
+    private static string ActorText(string s) => s switch
+    {
+        "run" => "producing",
+        "wait" => "awaiting a free slot",
+        "busy" => "processing",
+        _ => "idle"
+    };
+
+    private record Frame(int Buffered, int Written, int Consumed, string ProducerState, string ConsumerState,
+                         string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new(0, 0, 0, "run", "idle", null, ""),
+        new(2, 2, 0, "run", "busy", null, ""),
+        new(4, 4, 0, "run", "busy", null, ""),
+        new(4, 4, 0, "wait", "busy",
+            "The buffer is full. WriteAsync does not throw and does not block a thread — it returns an incomplete ValueTask, so the producer's thread goes back to the pool.", "info"),
+        new(3, 4, 1, "wait", "busy", null, ""),
+        new(4, 5, 1, "run", "busy",
+            "The consumer took one item, which completed the producer's pending write. Throughput is now governed by the consumer, exactly as intended.", "good"),
+        new(2, 6, 4, "run", "busy", null, ""),
+        new(0, 6, 6, "idle", "idle",
+            "writer.Complete() ends the ReadAllAsync loop cleanly. No sentinel value, no cancellation hack.", "good")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "The producer starts pushing items. The buffer is empty and every write completes synchronously.",
+        "The producer is faster than the consumer, so the buffer starts filling. This is the point of the buffer: it absorbs bursts.",
+        "Four items in, four slots used. The buffer is now full and the burst has been fully absorbed.",
+        "This is backpressure. The producer is suspended, not spinning and not blocked — the await simply does not complete until a slot frees up.",
+        "The consumer finishes an item and pulls the next, freeing a slot.",
+        "Freeing the slot completes the producer's awaited write and it resumes. The system self-regulates: the producer can never outrun the consumer by more than the capacity.",
+        "Steady state. The queue oscillates near full and memory is bounded by capacity, not by how long the producer has been running.",
+        "Completing the writer signals end-of-stream to the reader, and the consumer's await foreach exits normally."
+    };
+}

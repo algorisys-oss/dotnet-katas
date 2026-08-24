@@ -11,7 +11,19 @@ public sealed class FrontmatterParser
         .IgnoreUnmatchedProperties()
         .Build();
 
-    public (FrontmatterDto Front, string Body) Parse(string markdown)
+    public (FrontmatterDto Front, string Body) Parse(string markdown) => Parse<FrontmatterDto>(markdown);
+
+    public (T Front, string Body) Parse<T>(string markdown) where T : class
+    {
+        var (yamlText, body) = Split(markdown);
+
+        var dto = Yaml.Deserialize<T>(yamlText)
+            ?? throw new FormatException("Empty or invalid YAML frontmatter.");
+
+        return (dto, body);
+    }
+
+    private static (string Yaml, string Body) Split(string markdown)
     {
         if (!markdown.StartsWith("---", StringComparison.Ordinal))
             throw new FormatException("Missing YAML frontmatter (---) at the top of the file.");
@@ -24,10 +36,7 @@ public sealed class FrontmatterParser
         var afterFrontmatter = endIdx + "\n---".Length;
         var body = markdown[afterFrontmatter..].TrimStart('\r', '\n');
 
-        var dto = Yaml.Deserialize<FrontmatterDto>(yamlText)
-            ?? throw new FormatException("Empty or invalid YAML frontmatter.");
-
-        return (dto, body);
+        return (yamlText, body);
     }
 }
 

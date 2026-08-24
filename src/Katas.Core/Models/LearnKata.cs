@@ -15,6 +15,12 @@ public sealed record LearnKata
     public required string MarkdownBody { get; init; }
     public required IReadOnlyList<KataSegment> Segments { get; init; }
 
+    /// <summary>
+    /// The C# from the kata's <c>## Experiment</c> section, ready to compile as a
+    /// standalone top-level program. Null when the kata has no C# experiment.
+    /// </summary>
+    public string? ExperimentCode { get; init; }
+
     /// <summary>Visualizer keys referenced by the body, in document order.</summary>
     public IReadOnlyList<string> Visuals => Segments
         .OfType<KataSegment.Visual>()

@@ -194,6 +194,18 @@ Required sections — a test fails the build without them: **Concept**, **Key In
 **Experiment**, **Expected Output**, **Challenge**, **Common Mistakes**. *Deep Dive* is
 optional.
 
+## Running the experiment
+
+Each kata's `## Experiment` C# is extracted by `ExperimentExtractor` and offered in an
+editable Run panel under the kata. `SnippetRunner` compiles and executes it **out of
+process** — deliberately, because several katas hang, spin, or would kill the host on
+purpose, and a child process contains all three. Timeouts and Stop kill the whole process
+tree.
+
+Execution is **off** unless the environment is Development *and* every configured URL is
+loopback. `Katas:AllowExecution=true` overrides the loopback check; never set it on a shared
+host, because this compiles and runs arbitrary C# supplied by the browser.
+
 ## Interactive visualizers
 
 A line of the form `:::visual <key>` in the body is replaced, at that point in the page, by

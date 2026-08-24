@@ -124,6 +124,16 @@ public class LearnContentTests
 
     [Theory]
     [MemberData(nameof(AllKataIds))]
+    public void Kata_exposes_runnable_experiment_code(string id)
+    {
+        var kata = Catalog.GetById(id)!;
+
+        Assert.False(string.IsNullOrWhiteSpace(kata.ExperimentCode),
+            $"{id} has no extractable C# under '## Experiment'");
+    }
+
+    [Theory]
+    [MemberData(nameof(AllKataIds))]
     public void Kata_code_fences_are_balanced(string id)
     {
         var kata = Catalog.GetById(id)!;

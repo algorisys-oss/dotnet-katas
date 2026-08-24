@@ -1,0 +1,116 @@
+@using Katas.Core.Abstractions
+@implements IDisposable
+@inject ISnippetRunner Runner
+
+@if (Runner.Enabled && !string.IsNullOrWhiteSpace(Code))
+{
+    <section class="snippet-panel">
+        <header class="snippet-head">
+            <div class="snippet-titles">
+                <strong>Run it</strong>
+                <span>compiled and executed in a child process on this machine</span>
+            </div>
+            <div class="snippet-actions">
+                @if (_running)
+                {
+                    <button type="button" class="btn" @onclick="Stop">■ Stop</button>
+                }
+                else
+                {
+                    <button type="button" class="btn primary" @onclick="Run">▶ Run</button>
+                }
+                <button type="button" class="btn" @onclick="Reset" disabled="@(_running || !Edited)">↺ Reset</button>
+            </div>
+        </header>
+
+        <textarea class="snippet-editor mono"
+                  spellcheck="false"
+                  rows="@Rows"
+                  aria-label="Editable C# experiment"
+                  disabled="@_running"
+                  @bind="_code"
+                  @bind:event="oninput"></textarea>
+
+        @if (_lines.Count > 0)
+        {
+            <pre class="snippet-output" aria-live="polite">@string.Join("\n", _lines)</pre>
+        }
+        else if (_running)
+        {
+            <pre class="snippet-output">starting…</pre>
+        }
+    </section>
+}
+else if (Runner.Enabled is false && !string.IsNullOrWhiteSpace(Runner.DisabledReason) && ShowDisabledNote)
+{
+    <p class="snippet-disabled">@Runner.DisabledReason</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Code { get; set; }
+    [Parameter] public bool ShowDisabledNote { get; set; }
+
+    private string _code = "";
+    private string _original = "";
+    private readonly List<string> _lines = new();
+    private bool _running;
+    private CancellationTokenSource? _cts;
+
+    private bool Edited => !string.Equals(_code, _original, StringComparison.Ordinal);
+    private int Rows => Math.Clamp((_code.Count(c => c == '\n') + 2), 6, 34);
+
+    protected override void OnParametersSet()
+    {
+        if (Code is not null && !string.Equals(Code, _original, StringComparison.Ordinal))
+        {
+            _original = Code;
+            _code = Code;
+            _lines.Clear();
+        }
+    }
+
+    private void Reset()
+    {
+        _code = _original;
+        _lines.Clear();
+    }
+
+    private void Stop() => _cts?.Cancel();
+
+    private async Task Run()
+    {
+        _lines.Clear();
+        _running = true;
+        _cts = new CancellationTokenSource();
+
+        try
+        {
+            await foreach (var line in Runner.StreamAsync(_code, _cts.Token))
+            {
+                _lines.Add(line);
+                if (_lines.Count % 4 == 0) await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _lines.Add("[runner] stopped.");
+        }
+        catch (Exception ex)
+        {
+            _lines.Add($"[runner] {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            _running = false;
+            _cts?.Dispose();
+            _cts = null;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose()
+    {
+        try { _cts?.Cancel(); } catch (ObjectDisposedException) { }
+        _cts?.Dispose();
+    }
+}

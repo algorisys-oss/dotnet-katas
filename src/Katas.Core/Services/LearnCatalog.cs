@@ -143,7 +143,8 @@ public sealed class LearnCatalog : ILearnCatalog
             EstimatedMinutes = dto.EstimatedMinutes,
             FilePath = file,
             MarkdownBody = body,
-            Segments = KataBodyParser.Parse(body)
+            Segments = KataBodyParser.Parse(body),
+            ExperimentCode = ExperimentExtractor.Extract(body)
         };
     }
 

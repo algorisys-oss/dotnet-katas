@@ -715,3 +715,37 @@
     .vz-gen2, .vz-task2 { grid-template-columns: 1fr; }
     .vz-span-panels { grid-template-columns: 1fr; }
 }
+
+/* ---- maximized visualizer ------------------------------------------------ */
+
+.vbtn-max { font-size: 13px; }
+
+.visual-max {
+    position: fixed; inset: 0; z-index: 200;
+    margin: 0; border-radius: 0; border: 0;
+    display: flex; flex-direction: column;
+    background: var(--bg);
+}
+.visual-max:focus-visible { outline: none; }
+.visual-max .visual-head { padding: 14px 24px; }
+.visual-max .visual-track { padding: 10px 24px 0; }
+.visual-max .visual-stage {
+    flex: 1 1 auto; min-height: 0; overflow: auto;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 24px 40px;
+}
+.visual-max .visual-narration,
+.visual-max .visual-caption { padding-left: 24px; padding-right: 24px; }
+.visual-max .visual-narration p { font-size: 15px; }
+
+/* Give the diagrams the room they were cramped out of. */
+.visual-max .vz-flow-cols { max-width: 1100px; margin: 0 auto; }
+.visual-max .vz-flow-branch { max-width: 1100px; margin-left: auto; margin-right: auto; }
+.visual-max .vz-split,
+.visual-max .vz-deadlock,
+.visual-max .vz-gantt,
+.visual-max .vz-race,
+.visual-max .vz-disp,
+.visual-max .vz-pipe { max-width: 1400px; margin: 0 auto; width: 100%; }
+.visual-max .vz-lines { font-size: 13.5px; }
+.visual-max .vz-flow-node { max-width: 420px; }

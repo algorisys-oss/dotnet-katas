@@ -1,6 +1,7 @@
 @implements IDisposable
 
-<figure class="visual @(Wide ? "visual-wide" : "")">
+<figure class="visual @(Wide ? "visual-wide" : "") @(_max ? "visual-max" : "")"
+        @ref="_figure" tabindex="-1" @onkeydown="OnKeyDown">
     <figcaption class="visual-head">
         <div class="visual-titles">
             <span class="visual-title">@Title</span>
@@ -19,6 +20,11 @@
             <button type="button" class="vbtn" title="Next step" aria-label="Next step"
                     disabled="@(Step >= StepCount - 1)" @onclick="Next">›</button>
             <button type="button" class="vbtn" title="Reset" aria-label="Reset" @onclick="Reset">↺</button>
+            <button type="button" class="vbtn vbtn-max"
+                    title="@(_max ? "Exit full screen (Esc)" : "Maximize")"
+                    aria-label="@(_max ? "Exit full screen" : "Maximize")"
+                    aria-pressed="@_max"
+                    @onclick="ToggleMax">@(_max ? "⤡" : "⤢")</button>
         </div>
     </figcaption>
 
@@ -64,6 +70,9 @@
 
     private int Step;
     private bool Playing;
+    private bool _max;
+    private bool _focusAfterRender;
+    private ElementReference _figure;
     private System.Threading.Timer? _timer;
 
     private void Prev() { Stop(); if (Step > 0) Step--; }
@@ -88,6 +97,32 @@
             else Stop();
             StateHasChanged();
         });
+    }
+
+    private void ToggleMax()
+    {
+        _max = !_max;
+        // Focus the figure so Escape reaches OnKeyDown without a click.
+        if (_max) _focusAfterRender = true;
+    }
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "Escape" when _max: _max = false; break;
+            case "ArrowRight": Next(); break;
+            case "ArrowLeft": Prev(); break;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusAfterRender) return;
+        _focusAfterRender = false;
+        try { await _figure.FocusAsync(); }
+        catch (JSDisconnectedException) { /* circuit closing */ }
+        catch (InvalidOperationException) { /* not rendered yet */ }
     }
 
     private void Stop()

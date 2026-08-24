@@ -1,0 +1,114 @@
+<VisualFrame Title="How a call finds its method"
+             Subtitle="direct call · virtual call · interface call"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-disp">
+            <div class="vz-disp-col">
+                <span class="vz-label">Call site</span>
+                <div class="vz-disp-box @(f.Stage >= 0 ? "on" : "")">
+                    <code>@f.CallSite</code>
+                    <span>@f.Opcode</span>
+                </div>
+            </div>
+
+            <div class="vz-disp-hop @(f.Stage >= 1 ? "on" : "")">@f.Hop1</div>
+
+            <div class="vz-disp-col">
+                <span class="vz-label">Object on the heap</span>
+                <div class="vz-disp-box @(f.Stage >= 1 ? "on" : "") @(f.Kind == "direct" ? "muted" : "")">
+                    <code>[sync block]</code>
+                    <code class="vz-hl">[method table ptr] ──┐</code>
+                    <code>Value = 42</code>
+                </div>
+            </div>
+
+            <div class="vz-disp-hop @(f.Stage >= 2 ? "on" : "")">@f.Hop2</div>
+
+            <div class="vz-disp-col">
+                <span class="vz-label">@f.TableLabel</span>
+                <div class="vz-disp-table">
+                    @foreach (var (slot, i) in Slots.Select((s, i) => (s, i)))
+                    {
+                        <div class="vz-disp-slot @(f.Stage >= 2 && f.Slot == i ? "on" : "")">
+                            <span>@i</span><code>@slot</code>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="vz-disp-hop @(f.Stage >= 3 ? "on" : "")">jump</div>
+
+            <div class="vz-disp-col">
+                <span class="vz-label">Target</span>
+                <div class="vz-disp-box vz-disp-target @(f.Stage >= 3 ? "on" : "")">
+                    <strong>@f.Target</strong>
+                    <span>@f.Cost</span>
+                </div>
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "callvirt is emitted even for non-virtual instance methods, because the method-table "
+        + "load doubles as the null check. What makes a call virtual is the method being "
+        + "virtual — not the opcode.";
+
+    private static readonly string[] Slots = { "ToString()", "Equals()", "GetHashCode()", "Area()  ← overridden" };
+
+    private record Frame(string Kind, int Stage, int Slot, string CallSite, string Opcode,
+                         string Hop1, string Hop2, string TableLabel, string Target, string Cost,
+                         string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new("direct", 0, -1, "d.Name()", "call — target baked into the instruction",
+            "", "", "Method table (not consulted)", "", "", null, ""),
+        new("direct", 3, -1, "d.Name()", "call",
+            "no lookup", "no lookup", "Method table (not consulted)", "Base.Name", "zero indirection — the JIT can inline it",
+            "A non-virtual call needs no lookup at all. The address is a constant, which is what makes inlining possible.", "good"),
+
+        new("virtual", 0, -1, "b.Area()", "callvirt on a virtual method",
+            "", "", "Method table", "", "", null, ""),
+        new("virtual", 1, -1, "b.Area()", "callvirt",
+            "load MT ptr", "", "Method table", "", "", null, ""),
+        new("virtual", 2, 3, "b.Area()", "callvirt",
+            "load MT ptr", "index fixed slot 3", "Method table", "", "", null, ""),
+        new("virtual", 3, 3, "b.Area()", "callvirt",
+            "load MT ptr", "index fixed slot 3", "Method table", "Derived.Area", "one indirection",
+            "The slot number is fixed at type-load time, so a virtual call is a load and an indexed jump. The object's method table — not the variable's declared type — decides the target.", "info"),
+
+        new("interface", 0, -1, "i.Area()", "callvirt on an interface method",
+            "", "", "Virtual stub dispatch", "", "", null, ""),
+        new("interface", 2, 3, "i.Area()", "callvirt",
+            "load MT ptr", "stub: which slot for IShape?", "Virtual stub dispatch", "", "",
+            "Interface slots are not at a fixed offset — a class may implement many interfaces in any order — so the call site starts at a resolver stub.", "info"),
+        new("interface", 3, 3, "i.Area()", "callvirt",
+            "load MT ptr", "cached: MT == Derived → slot 3", "Virtual stub dispatch (now monomorphic)", "Derived.Area", "≈ virtual, while one type is seen",
+            "The stub rewrites itself into 'if the method table is Derived, jump straight here'. A call site that only ever sees one type is nearly as cheap as a virtual call; one that sees many thrashes the stub.", "good")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "First, a plain non-virtual instance call. The compiler knows exactly which method this is.",
+        "The target address is part of the instruction. No memory is read to find it, which is precisely why the JIT can inline the body here and nowhere else.",
+        "Now a virtual call through a base-class reference. The variable says Base; the object is a Derived.",
+        "The JIT emits a load of the object's method-table pointer — the hidden word at the start of every reference type. This load is also the null check, which is why callvirt is used even when it is not needed for dispatch.",
+        "Every virtual method gets a fixed slot index, assigned when the type is loaded. Derived overriding Area means Derived's table has a different address in that same slot.",
+        "Load, index, jump. One indirection. The declared type of the variable had nothing to do with the answer.",
+        "Finally an interface call. This one cannot use a fixed slot.",
+        "The first call goes through a resolver that works out where IShape.Area lives for this concrete type.",
+        "Having resolved once, the site patches itself into a type-check-and-jump. Monomorphic sites stay fast; a site that sees five implementing types keeps missing the cache and degrades to a hash lookup."
+    };
+}

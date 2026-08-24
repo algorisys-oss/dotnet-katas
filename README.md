@@ -5,7 +5,7 @@ Two learning tracks over C# and the .NET runtime, served by one **Blazor Server*
 
 ## 1. Core & Advanced — `learn/`
 
-An ordered ladder of **12 phases / 44 katas**, from what the CLR does with your IL up to
+An ordered ladder of **12 phases / 48 katas**, from what the CLR does with your IL up to
 lock-free concurrency, with the threading, async, and parallelism phases covered in depth.
 Read front to back. The question it answers is *"how does this actually work?"*
 
@@ -16,7 +16,8 @@ a console app, the **Expected Output** it produces, plus **Challenge**, **Deep D
 Where runtime behaviour is the point, the kata embeds an **interactive visualizer** you step
 through — the thread pool starving under `.Result`, the state machine an `await` compiles
 into, a race condition losing an increment, store buffers reordering your writes, a bounded
-channel applying backpressure. Fourteen of them, written as Blazor components.
+channel applying backpressure. Twenty-two of them, written as Blazor components — including a step-through flow diagram
+of what `await` compiles into, and the thread lifecycle with its one-way doors.
 
 | Phase | | Phase | |
 |---|---|---|---|

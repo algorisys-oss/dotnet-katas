@@ -1,0 +1,115 @@
+<VisualFrame Title="One instantiation per value type, one shared for all references"
+             Subtitle="What the JIT actually compiles for List&lt;T&gt;"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-gen2">
+            <div class="vz-gen2-side">
+                <span class="vz-label">Source you wrote</span>
+                @foreach (var u in Uses)
+                {
+                    <div class="vz-gen2-use @(f.Shown.Contains(u.Key) ? "on" : "")">
+                        <code>@u.Code</code>
+                        <span class="vz-gen2-kind vz-@u.Kind">@(u.Kind == "val" ? "value type" : "reference type")</span>
+                    </div>
+                }
+            </div>
+
+            <div class="vz-gen2-arrow">→ JIT →</div>
+
+            <div class="vz-gen2-side">
+                <span class="vz-label">Machine code actually produced</span>
+                @foreach (var b in f.Bodies)
+                {
+                    <div class="vz-gen2-body vz-@b.Kind">
+                        <strong>@b.Name</strong>
+                        <span>@b.Note</span>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Reified generics are why List<int> stores raw ints with no boxing, and shared "
+        + "reference-type code is why using List<T> over fifty classes does not produce "
+        + "fifty copies of the code.";
+
+    private record Use(string Key, string Code, string Kind);
+    private record Body(string Name, string Note, string Kind);
+    private record Frame(string[] Shown, Body[] Bodies, string? Verdict, string VerdictKind);
+
+    private static readonly Use[] Uses =
+    {
+        new("int", "List<int>", "val"),
+        new("double", "List<double>", "val"),
+        new("string", "List<string>", "ref"),
+        new("uri", "List<Uri>", "ref"),
+        new("cust", "List<Customer>", "ref")
+    };
+
+    private static readonly Frame[] Frames =
+    {
+        new(Array.Empty<string>(), Array.Empty<Body>(), null, ""),
+
+        new(new[] { "int" },
+            new[] { new Body("List<int> code", "element size 4, ints stored inline — no boxing", "val") },
+            "A value-type argument gets its OWN compiled body, with the element's size and layout baked into the instructions.", "info"),
+
+        new(new[] { "int", "double" },
+            new[]
+            {
+                new Body("List<int> code", "element size 4", "val"),
+                new Body("List<double> code", "element size 8, different instructions", "val")
+            },
+            "double gets a second, separate body. The JIT cannot share: the sizes differ and so do the arithmetic instructions.", "info"),
+
+        new(new[] { "int", "double", "string" },
+            new[]
+            {
+                new Body("List<int> code", "element size 4", "val"),
+                new Body("List<double> code", "element size 8", "val"),
+                new Body("List<__Canon> code", "shared — every reference is one pointer", "ref")
+            },
+            "The first reference type produces the SHARED body. Type-specific information travels at runtime through a hidden generic dictionary.", "good"),
+
+        new(new[] { "int", "double", "string", "uri", "cust" },
+            new[]
+            {
+                new Body("List<int> code", "element size 4", "val"),
+                new Body("List<double> code", "element size 8", "val"),
+                new Body("List<__Canon> code", "shared by string, Uri, Customer, and every other class", "ref")
+            },
+            "Three more reference types, no new code. This is why generics did not explode binary size when they replaced ArrayList.", "good"),
+
+        new(new[] { "int", "double", "string", "uri", "cust" },
+            new[]
+            {
+                new Body("List<int> code", "static fields live HERE", "val"),
+                new Body("List<double> code", "and separately HERE", "val"),
+                new Body("List<__Canon> code", "shared code, but statics are still per closed type", "ref")
+            },
+            "Sharing code does not mean sharing state: Counter<int>.Count and Counter<string>.Count are different fields, because each closed generic type is a distinct type.", "bad")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "You have written one generic type, List<T>. Nothing is compiled until a closed form is actually used.",
+        "Using List<int> forces the JIT to produce a body specialised for int. The element size, the array indexing arithmetic, and any comparisons are all concrete — which is exactly why no boxing occurs.",
+        "List<double> cannot reuse that code. Different size, different registers, different instructions. Every distinct value-type argument you use costs another compiled body.",
+        "Reference types are the opposite. Every reference is one machine word regardless of what it points at, so the JIT compiles a single body against a placeholder type (__Canon) and shares it.",
+        "Adding Uri and Customer costs nothing extra. This is the tradeoff that makes reified generics practical: pay per value type, share across every reference type.",
+        "One thing sharing never covers: statics. Each closed type has its own static fields even when the code is shared — the single most common surprise for people using a static field in a generic class as a process-wide cache."
+    };
+}

@@ -30,6 +30,8 @@ you need those, `Memory<T>` is the heap-safe counterpart you convert to a span o
 > Slicing a span is arithmetic on a pointer and a length. Slicing a string is an allocation
 > plus a memcpy.
 
+:::visual span-window
+
 ## Experiment
 
 ```csharp

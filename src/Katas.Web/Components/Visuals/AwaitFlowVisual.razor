@@ -1,0 +1,130 @@
+<VisualFrame Title="What await compiles into, step by step"
+             Subtitle="GetAwaiter → IsCompleted → fast path, or suspend and return"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-flow">
+            <div class="vz-flow-node vz-flow-start @Cls(f, "start")">
+                <code>await expr;</code>
+            </div>
+            <div class="vz-flow-link @LinkCls(f, "start")"></div>
+
+            <div class="vz-flow-node @Cls(f, "getawaiter")">
+                <span class="vz-flow-n">1</span>
+                <strong>GetAwaiter()</strong>
+                <span>pattern-matched, not an interface</span>
+            </div>
+            <div class="vz-flow-link @LinkCls(f, "getawaiter")"></div>
+
+            <div class="vz-flow-decision @Cls(f, "iscompleted")">
+                <span class="vz-flow-n">2</span>
+                <strong>IsCompleted?</strong>
+            </div>
+
+            <div class="vz-flow-branch">
+                <span class="vz-flow-arm @LinkCls(f, "fast")">true</span>
+                <span class="vz-flow-arm @LinkCls(f, "slow")">false</span>
+            </div>
+
+            <div class="vz-flow-cols">
+                <div class="vz-flow-col">
+                    <div class="vz-flow-node vz-flow-fast @Cls(f, "fastpath")">
+                        <strong>Fast path</strong>
+                        <span>call <code>GetResult()</code> and keep going —
+                              same thread, no suspension, no allocation</span>
+                    </div>
+                </div>
+
+                <div class="vz-flow-col">
+                    <div class="vz-flow-node @Cls(f, "suspend")">
+                        <span class="vz-flow-n">3</span>
+                        <strong>Suspend</strong>
+                        <span>capture the context, box the state machine,
+                              <code>AwaitUnsafeOnCompleted(MoveNext)</code></span>
+                    </div>
+                    <div class="vz-flow-link @LinkCls(f, "suspend")"></div>
+
+                    <div class="vz-flow-node vz-flow-return @Cls(f, "return")">
+                        <strong>return to caller</strong>
+                        <span>the incomplete <code>Task</code> is handed back —
+                              <em>this thread is now free</em></span>
+                    </div>
+                    <div class="vz-flow-link vz-flow-link-dashed @LinkCls(f, "return")"></div>
+
+                    <div class="vz-flow-node vz-flow-gap @Cls(f, "waiting")">
+                        <span>…the device / timer / socket does the work.
+                              <strong>No thread is waiting.</strong></span>
+                    </div>
+                    <div class="vz-flow-link vz-flow-link-dashed @LinkCls(f, "waiting")"></div>
+
+                    <div class="vz-flow-node @Cls(f, "resume")">
+                        <span class="vz-flow-n">4</span>
+                        <strong>continuation runs</strong>
+                        <span><code>MoveNext()</code> is called again,
+                              possibly on another thread</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="vz-flow-link @LinkCls(f, "join")"></div>
+            <div class="vz-flow-node vz-flow-end @Cls(f, "getresult")">
+                <strong>GetResult()</strong>
+                <span>produces the value — or <strong>rethrows</strong> the exception,
+                      with the original stack trace preserved</span>
+            </div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "Step 2 is the one people forget. An await on an already-complete operation never "
+        + "suspends, never allocates, and never changes thread — which is why code written "
+        + "fully async costs almost nothing on its synchronous paths.";
+
+    private record Frame(string[] On, string[] Links);
+
+    private static string Cls(Frame f, string id) => f.On.Contains(id) ? "on" : "off";
+    private static string LinkCls(Frame f, string id) => f.Links.Contains(id) ? "on" : "";
+
+    private static readonly Frame[] Frames =
+    {
+        new(new[] { "start" }, Array.Empty<string>()),
+
+        new(new[] { "start", "getawaiter" }, new[] { "start" }),
+
+        new(new[] { "getawaiter", "iscompleted" }, new[] { "getawaiter" }),
+
+        new(new[] { "iscompleted", "fastpath" }, new[] { "fast" }),
+
+        new(new[] { "fastpath", "getresult" }, new[] { "fast", "join" }),
+
+        new(new[] { "iscompleted", "suspend" }, new[] { "slow" }),
+
+        new(new[] { "suspend", "return" }, new[] { "slow", "suspend" }),
+
+        new(new[] { "return", "waiting" }, new[] { "slow", "return" }),
+
+        new(new[] { "waiting", "resume" }, new[] { "slow", "waiting" }),
+
+        new(new[] { "resume", "getresult" }, new[] { "slow", "join" })
+    };
+
+    private static readonly string[] Notes =
+    {
+        "You wrote `await expr`. The compiler is about to replace this line with roughly twenty lines of machinery — none of which involves creating a thread.",
+        "First it calls GetAwaiter() on the operand. This is pattern-based, not interface-based: any type with a suitable GetAwaiter works, which is how Task, ValueTask, YieldAwaitable, and your own types all compose with await.",
+        "Then it reads the awaiter's IsCompleted property. This single branch decides everything that follows, and it is checked before any state machine work happens.",
+        "TRUE — the result is already available. A cache hit, a buffered read, a Task.FromResult.",
+        "The fast path calls GetResult() and execution simply continues on the same thread. No suspension, no boxing, no continuation, no context capture. The await cost one branch.",
+        "FALSE — the operation is still in flight. Only now does the expensive machinery run: the SynchronizationContext (if any) is captured, the state machine struct is boxed onto the heap so it can outlive this frame, and MoveNext is registered as the continuation.",
+        "And then the method RETURNS. This is the step that makes async worth doing.",
+        "The caller receives an incomplete Task and carries on. The thread goes back to the pool and serves other work. Nothing anywhere is blocked on this operation.",
+        "The socket, timer, or disk finishes. The completion is posted to the captured context, or queued to the thread pool if there was none, and MoveNext() is invoked a second time — quite possibly on a different thread than the one that started the method.",
+        "Either way, both paths converge on GetResult(). It hands back the value, or rethrows the captured exception with its original stack trace — which is why an async stack trace reads like a synchronous one."
+    };
+}

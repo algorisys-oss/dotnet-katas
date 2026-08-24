@@ -33,6 +33,8 @@ turning a virtual call back into a direct call it can then inline.
 > `callvirt` is emitted even for non-virtual instance methods, because it null-checks for
 > free. What makes a call *virtual* is whether the method is `virtual`, not the opcode.
 
+:::visual virtual-dispatch
+
 ## Experiment
 
 ```csharp

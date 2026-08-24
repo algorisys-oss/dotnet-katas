@@ -1,0 +1,79 @@
+<VisualFrame Title="Slicing a span versus slicing a string"
+             Subtitle="a pointer and a length, against an allocation and a memcpy"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-span">
+            <span class="vz-label">Original buffer — one allocation, never copied</span>
+            <div class="vz-span-buf">
+                @foreach (var (c, i) in Source.Select((c, i) => (c, i)))
+                {
+                    <span class="vz-span-cell @(i >= f.Start && i < f.Start + f.Len ? "on" : "")">@c</span>
+                }
+            </div>
+            <div class="vz-span-ruler">
+                <span style="margin-left:@(f.Start * 20)px; width:@(f.Len * 20)px">@f.Label</span>
+            </div>
+
+            <div class="vz-span-panels">
+                <div class="vz-span-panel vz-span-good">
+                    <span class="vz-label">ReadOnlySpan&lt;char&gt;</span>
+                    <code>@f.SpanCode</code>
+                    <div class="vz-span-fields">
+                        <span>ref → offset @f.Start</span>
+                        <span>length @f.Len</span>
+                    </div>
+                    <b class="vz-yes">@f.SpanAlloc</b>
+                </div>
+
+                <div class="vz-span-panel vz-span-bad">
+                    <span class="vz-label">string.Substring</span>
+                    <code>@f.StrCode</code>
+                    <div class="vz-span-fields">
+                        <span>new object header + length</span>
+                        <span>memcpy @f.Len chars</span>
+                    </div>
+                    <b class="vz-no">@f.StrAlloc</b>
+                </div>
+            </div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "A span is a ref struct: a managed pointer plus a length. Slicing recomputes two "
+        + "numbers. It cannot outlive its frame, which is why the compiler will not let you "
+        + "store one in a field, in a closure, or across an await.";
+
+    private static readonly char[] Source = "2024-08-11,checkout,318".ToCharArray();
+
+    private record Frame(int Start, int Len, string Label, string SpanCode, string StrCode,
+                         string SpanAlloc, string StrAlloc);
+
+    private static readonly Frame[] Frames =
+    {
+        new(0, 23, "whole buffer", "ReadOnlySpan<char> s = line;", "var s = line;",
+            "0 bytes", "0 bytes — same reference"),
+        new(0, 10, "the date", "s[..10]", "line.Substring(0, 10)",
+            "0 bytes", "44 bytes"),
+        new(11, 8, "the action", "s[11..19]", "line.Substring(11, 8)",
+            "0 bytes", "40 bytes"),
+        new(20, 3, "the number", "s[20..]", "line.Substring(20)",
+            "0 bytes", "30 bytes"),
+        new(20, 3, "parsed in place", "int.Parse(s[20..])", "int.Parse(line.Substring(20))",
+            "0 bytes", "30 bytes per call, per line, forever")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "One string on the heap. A span over it stores a managed pointer to its first character and a length — nothing is copied to create it.",
+        "Slicing the date: the span's pointer stays where it is and the length becomes 10. Two numbers changed. Substring allocates a new string object and copies ten characters into it.",
+        "Slicing the middle field moves the pointer forward eleven characters. Still no allocation. Substring cannot do this — a string always owns its own characters, so it must copy.",
+        "The tail slice is the same operation again. Three fields extracted, still zero bytes allocated, still one string on the heap.",
+        "The payoff: int.Parse has a span overload, so the number is parsed straight out of the original buffer. The Substring version allocates a throwaway string on every call — multiply by a million log lines and that is the difference between no GC pressure and gigabytes of it."
+    };
+}

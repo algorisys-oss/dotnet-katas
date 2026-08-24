@@ -1,0 +1,96 @@
+<VisualFrame Title="What is actually inside a Task"
+             Subtitle="a state, a result slot, and a list of continuations"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-task2">
+            <div class="vz-task2-kinds">
+                <div class="vz-task2-kind @(f.Kind == "delegate" ? "on" : "")">
+                    <strong>Delegate task</strong>
+                    <code>Task.Run(() =&gt; Work())</code>
+                    <span>there IS a delegate — it gets queued to the pool</span>
+                </div>
+                <div class="vz-task2-kind @(f.Kind == "promise" ? "on" : "")">
+                    <strong>Promise task</strong>
+                    <code>http.GetAsync(url)</code>
+                    <span>NO delegate — something external completes it later</span>
+                </div>
+            </div>
+
+            <div class="vz-task2-obj">
+                <span class="vz-label">The Task object on the heap</span>
+                <div class="vz-field"><span>m_stateFlags</span><b class="vz-st-@f.StatusKind">@f.Status</b></div>
+                <div class="vz-field"><span>m_result</span><b>@f.Result</b></div>
+                <div class="vz-field"><span>m_contingentProperties.m_exceptionsHolder</span><b>@f.Exception</b></div>
+                <div class="vz-field"><span>m_continuationObject</span><b>@f.Continuations</b></div>
+            </div>
+
+            <div class="vz-task2-world">
+                <span class="vz-label">Elsewhere</span>
+                <div class="vz-task2-actor vz-@f.ActorKind">
+                    <strong>@f.Actor</strong>
+                    <span>@f.ActorNote</span>
+                </div>
+            </div>
+        </div>
+
+        @if (f.Verdict is not null)
+        {
+            <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+        }
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "There is no thread field anywhere in a Task. Task.Run puts work ON a thread; Task "
+        + "itself is only the handle that says when a result arrived.";
+
+    private record Frame(string Kind, string Status, string StatusKind, string Result, string Exception,
+                         string Continuations, string Actor, string ActorNote, string ActorKind,
+                         string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new("delegate", "WaitingToRun", "wait", "—", "—", "none",
+            "Thread pool queue", "the delegate is sitting in the queue", "wait", null, ""),
+
+        new("delegate", "Running", "run", "—", "—", "none",
+            "Pool thread #7", "executing your delegate", "run",
+            "Only a DELEGATE task ever occupies a thread, and only while it is running.", "info"),
+
+        new("delegate", "RanToCompletion", "ok", "42", "—", "scheduled",
+            "Pool thread #7", "returned; the thread goes back to the pool", "done", null, ""),
+
+        new("promise", "WaitingForActivation", "wait", "—", "—", "none",
+            "Network stack / kernel", "socket read in flight — NO managed thread involved", "idle",
+            "This Task has no delegate and nothing to schedule. It is a handle to a future result, nothing more.", "info"),
+
+        new("promise", "WaitingForActivation", "wait", "—", "—", "1 (your await)",
+            "Network stack / kernel", "still in flight; your method has already returned", "idle",
+            "Awaiting it does not block or poll. It appends a continuation to the Task's list and returns.", "good"),
+
+        new("promise", "RanToCompletion", "ok", "byte[8192]", "—", "1 → scheduled",
+            "I/O completion port", "data arrived; the continuation is queued to the pool", "run",
+            "Completion is a callback from the OS, not a thread waking up from a wait. This is why 10,000 in-flight operations cost 10,000 registrations, not 10,000 threads.", "good"),
+
+        new("promise", "Faulted", "fail", "—", "TimeoutException", "1 → scheduled",
+            "I/O completion port", "the operation failed", "fail",
+            "A fault is stored on the Task, not thrown. It is rethrown at the point somebody awaits — which is why an unawaited faulted Task fails silently.", "bad")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "Task.Run creates a Task with a delegate attached and queues it. The Task exists immediately; the work has not started.",
+        "A pool worker picks it up. This is the only kind of Task that occupies a thread, and only for as long as the delegate runs.",
+        "The delegate returns, the result is written into the Task, the state flips to RanToCompletion, and anything on the continuation list is scheduled. The thread is released.",
+        "Now the other kind. GetAsync returns a Task with no delegate at all — there is nothing to queue, and no thread is waiting anywhere. The socket read is happening in the kernel.",
+        "await appends your method's MoveNext to the Task's continuation list and returns. The awaiting thread is free. Ten thousand of these cost ten thousand list entries.",
+        "The OS signals completion, the result is written in, and the continuation is queued to the pool. A thread only becomes involved now — to run the rest of your method, not to wait.",
+        "A failure follows the same path but sets the exception holder instead of the result. Nothing throws until somebody awaits it; if nobody ever does, nobody ever finds out."
+    };
+}

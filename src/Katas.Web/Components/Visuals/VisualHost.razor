@@ -18,7 +18,9 @@ else
         new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase)
         {
             ["thread-pool"] = typeof(ThreadPoolVisual),
+            ["thread-lifecycle"] = typeof(ThreadLifecycleVisual),
             ["async-state-machine"] = typeof(AsyncStateMachineVisual),
+            ["await-flow"] = typeof(AwaitFlowVisual),
             ["sync-context-deadlock"] = typeof(SyncContextDeadlockVisual),
             ["race-condition"] = typeof(RaceConditionVisual),
             ["sequential-vs-parallel"] = typeof(SequentialVsParallelVisual),
@@ -30,7 +32,13 @@ else
             ["stack-heap"] = typeof(StackHeapVisual),
             ["partitioning"] = typeof(PartitioningVisual),
             ["task-combinators"] = typeof(TaskCombinatorsVisual),
-            ["deferred-linq"] = typeof(DeferredLinqVisual)
+            ["deferred-linq"] = typeof(DeferredLinqVisual),
+            ["compilation-pipeline"] = typeof(CompilationPipelineVisual),
+            ["virtual-dispatch"] = typeof(VirtualDispatchVisual),
+            ["generic-specialization"] = typeof(GenericSpecializationVisual),
+            ["span-window"] = typeof(SpanWindowVisual),
+            ["task-anatomy"] = typeof(TaskAnatomyVisual),
+            ["async-void-exception"] = typeof(AsyncVoidExceptionVisual)
         };
 
     /// <summary>Keys the markdown may reference. Kept public so a test can assert coverage.</summary>

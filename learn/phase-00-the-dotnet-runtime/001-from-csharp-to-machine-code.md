@@ -31,6 +31,8 @@ This two-stage model is why:
 > Nothing is compiled until it is called. The unit of JIT compilation is one method, and
 > "startup cost" is mostly the JIT working through the methods on your startup path.
 
+:::visual compilation-pipeline
+
 ## Experiment
 
 ```csharp

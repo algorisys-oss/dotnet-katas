@@ -36,6 +36,8 @@ That second point is the whole difference between sequential and concurrent asyn
 > `await` does not start work; it *waits for* work that already started. Where you put the
 > `await` decides whether operations overlap.
 
+:::visual await-flow
+
 :::visual sequential-vs-parallel
 
 ## Experiment

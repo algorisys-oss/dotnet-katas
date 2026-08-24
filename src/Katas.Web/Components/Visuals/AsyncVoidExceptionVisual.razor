@@ -1,0 +1,82 @@
+<VisualFrame Title="Where an exception goes, by return type"
+             Subtitle="async Task · async void · discarded Task"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-throw">
+            <div class="vz-throw-src @(f.Stage >= 0 ? "on" : "")">
+                <code>@f.Signature</code>
+                <span>throw new InvalidOperationException()</span>
+            </div>
+
+            <div class="vz-flow-link @(f.Stage >= 1 ? "on" : "")"></div>
+
+            <div class="vz-throw-builder @(f.Stage >= 1 ? "on" : "")">
+                <strong>@f.Builder</strong>
+                <code>SetException(ex)</code>
+            </div>
+
+            <div class="vz-flow-link @(f.Stage >= 2 ? "on" : "")"></div>
+
+            <div class="vz-throw-dest vz-@f.DestKind @(f.Stage >= 2 ? "on" : "")">
+                <strong>@f.Destination</strong>
+                <span>@f.DestNote</span>
+            </div>
+
+            <div class="vz-flow-link @(f.Stage >= 3 ? "on" : "")"></div>
+
+            <div class="vz-throw-outcome vz-@f.DestKind @(f.Stage >= 3 ? "on" : "")">
+                @f.Outcome
+            </div>
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "AsyncTaskMethodBuilder has a Task to fault. AsyncVoidMethodBuilder does not, so it "
+        + "rethrows on the captured context — or, with no context, on a pool thread, where "
+        + "unhandled means the process dies.";
+
+    private record Frame(int Stage, string Signature, string Builder, string Destination,
+                         string DestNote, string Outcome, string DestKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new(0, "async Task DoAsync()", "AsyncTaskMethodBuilder", "", "", "", "ok"),
+        new(1, "async Task DoAsync()", "AsyncTaskMethodBuilder", "", "", "", "ok"),
+        new(2, "async Task DoAsync()", "AsyncTaskMethodBuilder", "the returned Task faults",
+            "the exception is stored on the Task object, not thrown", "", "ok"),
+        new(3, "async Task DoAsync()", "AsyncTaskMethodBuilder", "the returned Task faults",
+            "the exception is stored on the Task object, not thrown",
+            "await DoAsync() rethrows it — your catch block works, the process is fine", "ok"),
+
+        new(2, "async void OnClick()", "AsyncVoidMethodBuilder", "there is no Task",
+            "nothing exists that could hold the exception", "", "bad"),
+        new(3, "async void OnClick()", "AsyncVoidMethodBuilder", "rethrown on the SynchronizationContext",
+            "or on a pool thread if there is no context",
+            "unhandled on that thread → THE PROCESS TERMINATES", "bad"),
+
+        new(2, "_ = DoAsync();", "AsyncTaskMethodBuilder", "the Task faults as normal",
+            "but nobody holds a reference and nobody awaits it", "", "warn"),
+        new(3, "_ = DoAsync();", "AsyncTaskMethodBuilder", "the Task faults as normal",
+            "collected by the GC with the exception unobserved",
+            "TaskScheduler.UnobservedTaskException fires — then silence. The failure is gone.", "warn")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "An async Task method throws. The state machine is running; the exception is about to be caught by machinery you did not write.",
+        "The builder catches it. Every async method body is wrapped in a try/catch that hands the exception to its builder — which is why exceptions never escape an async method at the call site.",
+        "AsyncTaskMethodBuilder has somewhere to put it: the Task it already handed to the caller. The Task transitions to Faulted and holds the exception.",
+        "When anyone awaits that Task, GetResult rethrows — with the original stack trace. Your catch block sees exactly what you would expect from synchronous code.",
+        "Now the same throw in an async void method. The builder is a different type, and it has no Task at all — nothing was ever returned that could carry a failure.",
+        "So AsyncVoidMethodBuilder does the only thing it can: it rethrows on the captured SynchronizationContext, or queues a throwing work item to the pool. An unhandled exception on a pool thread terminates the process. No catch anywhere can prevent this.",
+        "The third case looks safe and is not. The Task faults correctly — but you discarded the reference, so nothing will ever await it.",
+        "Eventually the GC collects it and UnobservedTaskException fires. Since .NET 4.5 that no longer crashes the process, so the failure simply vanishes unless you subscribed to that event and logged it."
+    };
+}

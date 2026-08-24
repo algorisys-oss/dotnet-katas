@@ -32,6 +32,8 @@ program using `List<T>` over twenty struct types has twenty copies of that code.
 > One instantiation per value type; one shared instantiation for all reference types. The
 > first is why generics are fast; the second is why they do not explode your binary.
 
+:::visual generic-specialization
+
 ## Experiment
 
 ```csharp

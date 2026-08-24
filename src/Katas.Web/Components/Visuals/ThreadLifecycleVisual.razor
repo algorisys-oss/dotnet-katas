@@ -1,0 +1,109 @@
+<VisualFrame Title="The thread lifecycle, and the one-way doors in it"
+             Subtitle="Unstarted → Running ⇄ WaitSleepJoin → Stopped"
+             StepCount="@Frames.Length"
+             Narration="@Notes"
+             Caption="@Caption"
+             Wide="true">
+    <ChildContent Context="step">
+        @{ var f = Frames[step]; }
+
+        <div class="vz-life">
+            <div class="vz-life-states">
+                @foreach (var s in States)
+                {
+                    <div class="vz-life-state @(f.State == s.Key ? "on" : "") @(f.Visited.Contains(s.Key) ? "past" : "")">
+                        <strong>@s.Name</strong>
+                        <span>@s.Note</span>
+                    </div>
+                }
+            </div>
+
+            <div class="vz-life-track">
+                <span class="vz-life-transition">@f.Transition</span>
+            </div>
+
+            <div class="vz-life-panels">
+                <div class="vz-life-panel">
+                    <span class="vz-label">Calling thread</span>
+                    <code>@f.Caller</code>
+                </div>
+                <div class="vz-life-panel">
+                    <span class="vz-label">Worker thread</span>
+                    <code>@f.Worker</code>
+                </div>
+                <div class="vz-life-panel">
+                    <span class="vz-label">t.IsAlive</span>
+                    <code class="@(f.Alive ? "vz-yes" : "vz-no")">@(f.Alive ? "true" : "false")</code>
+                </div>
+            </div>
+
+            @if (f.Verdict is not null)
+            {
+                <div class="vz-verdict vz-verdict-@f.VerdictKind">@f.Verdict</div>
+            }
+        </div>
+    </ChildContent>
+</VisualFrame>
+
+@code {
+    private const string Caption =
+        "There is no arrow from outside into Stopped. Thread.Abort was removed precisely "
+        + "because it added one — and it could fire inside a finally, leaving locks held.";
+
+    private record StateInfo(string Key, string Name, string Note);
+
+    private static readonly StateInfo[] States =
+    {
+        new("unstarted", "Unstarted", "created, no OS thread yet"),
+        new("running", "Running", "executing your delegate"),
+        new("waiting", "WaitSleepJoin", "parked in Sleep / Wait / Join"),
+        new("stopped", "Stopped", "delegate returned or threw — terminal")
+    };
+
+    private record Frame(string State, string[] Visited, string Transition,
+                         string Caller, string Worker, bool Alive,
+                         string? Verdict, string VerdictKind);
+
+    private static readonly Frame[] Frames =
+    {
+        new("unstarted", Array.Empty<string>(), "new Thread(body)",
+            "constructed the Thread object", "does not exist yet", false, null, ""),
+
+        new("running", new[] { "unstarted" }, "t.Start()",
+            "returned immediately", "running body()", true,
+            "Start() returns as soon as the OS thread is created — it does not wait for the delegate.", "info"),
+
+        new("waiting", new[] { "unstarted", "running" }, "Thread.Sleep(100)",
+            "still running its own code", "parked, consuming no CPU", true, null, ""),
+
+        new("waiting", new[] { "unstarted", "running" }, "t.Join()",
+            "BLOCKED until the worker stops", "still parked", true,
+            "Join blocks the caller. Never call it from a pool thread or a request handler.", "info"),
+
+        new("running", new[] { "unstarted", "running", "waiting" }, "sleep elapsed",
+            "still blocked in Join()", "resumed", true, null, ""),
+
+        new("stopped", new[] { "unstarted", "running", "waiting" }, "body() returned",
+            "Join() returns", "terminated", false, null, ""),
+
+        new("stopped", new[] { "unstarted", "running", "waiting", "stopped" }, "t.Start() again",
+            "ThreadStateException", "cannot be revived", false,
+            "Stopped is terminal. A Thread object runs exactly once — which is the whole argument for the pool.", "bad"),
+
+        new("running", new[] { "unstarted" }, "cooperative shutdown",
+            "cts.Cancel() — sets a flag and returns", "while (!ct.IsCancellationRequested) { … }", true,
+            "The only way to stop a thread: it checks a flag and returns on its own. Nothing external can reach into Stopped.", "good")
+    };
+
+    private static readonly string[] Notes =
+    {
+        "A Thread object exists but no OS thread does. Nothing has been allocated beyond the managed object — no stack, no kernel handle.",
+        "Start() creates the OS thread, reserves its stack, and queues it for the scheduler. The calling thread carries straight on; the two are now genuinely independent.",
+        "The worker calls Sleep, so it moves to WaitSleepJoin. It holds its stack and its kernel object but consumes no CPU. This is also the state a lock waiter parks in.",
+        "Now the caller calls Join(). The roles reverse: the caller is the one blocked, in the same WaitSleepJoin state, waiting for the worker to reach Stopped.",
+        "The sleep elapses and the worker goes back to Running. The caller is still blocked in Join — it waits for termination, not for progress.",
+        "The delegate returns. The worker reaches Stopped, its stack is released, and Join returns on the caller.",
+        "Calling Start() a second time throws ThreadStateException. There is no path out of Stopped: threads are single-use objects.",
+        "So the only shutdown that works is the one the thread agrees to. Cancel() sets a flag; the loop notices on its next iteration and returns normally, running its finally blocks on the way out."
+    };
+}

@@ -33,6 +33,8 @@ warns you.
 > An unhandled exception in an `async void` method has nowhere to go, so it goes to the
 > process. `async Task` puts it on the Task, where someone can find it.
 
+:::visual async-void-exception
+
 ## Experiment
 
 ```csharp

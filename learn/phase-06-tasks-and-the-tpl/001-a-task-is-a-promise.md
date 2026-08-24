@@ -33,6 +33,8 @@ promise task. `Task.CompletedTask` is a singleton that is already done.
 > `Task.Run` is how you put work *on* a thread. `Task` itself is how you find out when
 > something finished, whether or not a thread was ever involved.
 
+:::visual task-anatomy
+
 ## Experiment
 
 ```csharp

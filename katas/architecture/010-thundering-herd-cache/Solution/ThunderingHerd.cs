@@ -34,7 +34,7 @@ public class NaiveCache<T> where T : class
                 return existing.Value;
         }
 
-        // Cache miss or expired — every caller here triggers a fetch.
+        // Cache miss or expired: every caller here triggers a fetch.
         Interlocked.Increment(ref _fetches);
         var value = await fetch();
 

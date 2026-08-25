@@ -4,7 +4,7 @@ namespace Solution;
 
 public static class StringBuilding
 {
-    // BAD — repeated concatenation in a loop. Allocates a new string each iteration.
+    // BAD: repeated concatenation in a loop. Allocates a new string each iteration.
     // For N rows, this is O(N²) work and N intermediate strings on the heap.
     public static string ConcatLoop(IEnumerable<string[]> rows)
     {
@@ -17,7 +17,7 @@ public static class StringBuilding
         return result;
     }
 
-    // GOOD — StringBuilder grows its internal char buffer; one final ToString allocation.
+    // GOOD: StringBuilder grows its internal char buffer; one final ToString allocation.
     public static string StringBuilderLoop(IEnumerable<string[]> rows)
     {
         var sb = new StringBuilder();
@@ -29,7 +29,7 @@ public static class StringBuilding
         return sb.ToString();
     }
 
-    // ALSO FINE — for a known-small, fixed number of pieces, plain concatenation is
+    // ALSO FINE: for a known-small, fixed number of pieces, plain concatenation is
     // optimised by the compiler into a single string.Concat call. No StringBuilder needed.
     public static string ThreeStringsConcat(string a, string b, string c) =>
         a + " " + b + " " + c;
@@ -39,7 +39,7 @@ public static class StringBuilding
     public static string InterpolatedSmall(string user, int orderId) =>
         $"User {user} placed order {orderId}";
 
-    // Sized hint — pre-allocate a StringBuilder when you know the rough size.
+    // Sized hint: pre-allocate a StringBuilder when you know the rough size.
     // Avoids reallocations during AppendXxx.
     public static string StringBuilderWithCapacity(IEnumerable<string[]> rows, int approxBytes)
     {

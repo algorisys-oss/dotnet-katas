@@ -47,7 +47,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 }
 
-// Per-test factory replacing the IClock service — the canonical "swap a dependency" pattern.
+// Per-test factory replacing the IClock service: the canonical "swap a dependency" pattern.
 public class FixedClock : IClock
 {
     public DateTimeOffset Now { get; }

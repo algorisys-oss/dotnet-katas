@@ -4,7 +4,7 @@ namespace Solution;
 
 public sealed record RegisterUser(string Email, string Password, int Age, string? Country);
 
-// FluentValidation — declarative, composable, easy to test.
+// FluentValidation: declarative, composable, easy to test.
 public class RegisterUserValidator : AbstractValidator<RegisterUser>
 {
     public RegisterUserValidator()

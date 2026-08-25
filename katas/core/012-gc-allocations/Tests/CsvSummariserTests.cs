@@ -39,7 +39,7 @@ public class CsvSummariserTests
     [Fact]
     public void Fast_method_allocates_dramatically_less_than_broken()
     {
-        // Build a CSV with 12,000 rows — the broken version's lines[] array
+        // Build a CSV with 12,000 rows: the broken version's lines[] array
         // alone is 12,000 * 8 + header ≈ 96 KB on 64-bit, which lands on LOH.
         var rows = Enumerable.Range(1, 12_000).Select(i => $"{i},42").ToArray();
         var csv = string.Join('\n', rows);

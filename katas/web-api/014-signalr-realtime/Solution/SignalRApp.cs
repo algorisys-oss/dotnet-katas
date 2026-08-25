@@ -11,7 +11,7 @@ public class ChatHub : Hub
     public Task BroadcastAsync(string user, string message) =>
         Clients.All.SendAsync("ReceiveMessage", user, message);
 
-    // Send to a specific group only — the room model.
+    // Send to a specific group only: the room model.
     public Task SendToRoomAsync(string room, string user, string message) =>
         Clients.Group(room).SendAsync("ReceiveMessage", user, message);
 

@@ -36,7 +36,7 @@ Questions:
 
 ## Clarifying Questions
 
-- What LINQ provider is in use? (EF Core vs Linq2DB vs a custom one — translation rules differ.)
+- What LINQ provider is in use? (EF Core vs Linq2DB vs a custom one: translation rules differ.)
 - Are we awaiting (`ToListAsync()`) or materialising synchronously? (Doesn't change the semantics, only the threading story.)
 - Is lazy loading on? (Relevant if the lambda touches navigation properties.)
 
@@ -66,15 +66,15 @@ LIMIT 10;
 
 `IEnumerable<T>` and `IQueryable<T>` look similar but route LINQ calls to entirely different implementations.
 
-- **`IEnumerable<T>`** — LINQ to Objects. `Where`, `Select`, `Take` live in `System.Linq.Enumerable` and take a **`Func<T, bool>`**. The delegate is a real CIL method; the provider (LINQ to Objects is the "provider") iterates in-memory.
-- **`IQueryable<T>`** — LINQ to Something-Else. `Where`, `Select`, `Take` live in `System.Linq.Queryable` and take an **`Expression<Func<T, bool>>`**. The expression tree is never compiled to IL at call time; it's handed to the provider (`IQueryProvider.CreateQuery<T>`) which translates it into SQL, a Mongo query, whatever.
+- **`IEnumerable<T>`**: LINQ to Objects. `Where`, `Select`, `Take` live in `System.Linq.Enumerable` and take a **`Func<T, bool>`**. The delegate is a real CIL method; the provider (LINQ to Objects is the "provider") iterates in-memory.
+- **`IQueryable<T>`**: LINQ to Something-Else. `Where`, `Select`, `Take` live in `System.Linq.Queryable` and take an **`Expression<Func<T, bool>>`**. The expression tree is never compiled to IL at call time; it's handed to the provider (`IQueryProvider.CreateQuery<T>`) which translates it into SQL, a Mongo query, whatever.
 
 ```csharp
 IEnumerable.Where(this IEnumerable<T> src, Func<T, bool> predicate)
 IQueryable .Where(this IQueryable<T>  src, Expression<Func<T, bool>> predicate)
 ```
 
-The **static type of the variable** determines which extension is resolved. In method A, we declare `IEnumerable<Product> q`, so even though `_db.Products` is an `IQueryable<Product>`, the extension `Enumerable.Where` is picked. The moment that extension runs, it iterates the source — which, for `DbSet<Product>`, means *materialising every row*. From that point on, the rest of the pipeline is in-memory.
+The **static type of the variable** determines which extension is resolved. In method A, we declare `IEnumerable<Product> q`, so even though `_db.Products` is an `IQueryable<Product>`, the extension `Enumerable.Where` is picked. The moment that extension runs, it iterates the source, which, for `DbSet<Product>`, means *materialising every row*. From that point on, the rest of the pipeline is in-memory.
 
 ```text
 Method A (IEnumerable<Product>):
@@ -94,21 +94,21 @@ Method B (IQueryable<Product>):
   ToList / iteration      → EF Core translates the WHOLE tree to SQL, runs it     (GOOD)
 ```
 
-**Why the intern's `IsPromoted(p)` change breaks method B.** EF Core's expression visitor walks the tree and fails at `IsPromoted`: it's not a SQL-translatable method. Pre-EF Core 3.0 it silently fell back to client-side evaluation (pulling all rows and running the method in memory — stealthy O(n) disaster). EF Core 3.0+ throws `InvalidOperationException: The LINQ expression ... could not be translated`. Fix: split the query.
+**Why the intern's `IsPromoted(p)` change breaks method B.** EF Core's expression visitor walks the tree and fails at `IsPromoted`: it's not a SQL-translatable method. Pre-EF Core 3.0 it silently fell back to client-side evaluation (pulling all rows and running the method in memory: stealthy O(n) disaster). EF Core 3.0+ throws `InvalidOperationException: The LINQ expression ... could not be translated`. Fix: split the query.
 
 ```csharp
 var candidates = await _db.Products.Where(p => p.Price <= max).ToListAsync();
 return candidates.Where(IsPromoted).Take(10).ToList();  // client-side past this point
 ```
 
-**Deferred execution.** Both `Enumerable.Where` and `Queryable.Where` are lazy — they return a wrapper object. Execution happens when the sequence is enumerated (`foreach`, `ToList`, `First`, `Count`, `Aggregate`, etc.). That's also why method A is so slow: the `Where` / `Take` chain looks the same, but it enumerates a DbSet.
+**Deferred execution.** Both `Enumerable.Where` and `Queryable.Where` are lazy; they return a wrapper object. Execution happens when the sequence is enumerated (`foreach`, `ToList`, `First`, `Count`, `Aggregate`, etc.). That's also why method A is so slow: the `Where` / `Take` chain looks the same, but it enumerates a DbSet.
 
 **`ToList` / `AsEnumerable` as a boundary.** Calling either materialises the query at that point and switches subsequent operators to LINQ-to-Objects. Useful when you need to apply a client-only method to a bounded result, but an accidental `.ToList()` mid-pipeline is the fastest way to turn method B into method A.
 
 ## Tradeoffs
 
 - **Stay in `IQueryable<T>` as long as possible.** Every operator you express in the expression tree is one the database can push down (filter, sort, paginate, aggregate). The DB is better at all of them than your app.
-- **`AsEnumerable()` is the explicit switch.** Reads better than `.ToList()` mid-pipeline and doesn't materialise — it just re-routes subsequent operators to `Enumerable`.
+- **`AsEnumerable()` is the explicit switch.** Reads better than `.ToList()` mid-pipeline and doesn't materialise; it just re-routes subsequent operators to `Enumerable`.
 - **`IAsyncEnumerable<T>`** lives in a different layer; EF Core's `AsAsyncEnumerable` lets you stream results row-by-row across async boundaries. Use when the result set is unbounded.
 - **Expression trees are not free.** Building them costs allocations and CPU on every query. For constant queries in a hot path, cache with `CompiledQuery` / `EF.CompileQuery<>`.
 
@@ -117,7 +117,7 @@ return candidates.Where(IsPromoted).Take(10).ToList();  // client-side past this
 1. **Type your variable as `var`.** Then the compiler infers `IQueryable<Product>`, and everything stays translatable. This is the most common real-world fix.
 2. **Replace method A with raw SQL:** `_db.Products.FromSqlRaw("SELECT * FROM Products WHERE Price <= {0} LIMIT 10", max)`. Works, sacrifices type safety.
 3. **Composite specification objects.** Encapsulate `IQueryable<T>` chains behind a `Specification<T>` that returns `IQueryable<T>`. Keeps widely-reused predicates type-safe and testable against in-memory collections for unit tests.
-4. **`IQueryProvider` implementations you write yourself** — e.g., translating to a REST API or a GraphQL query. Rarely worth it; use a library.
+4. **`IQueryProvider` implementations you write yourself.** E.g., translating to a REST API or a GraphQL query. Rarely worth it; use a library.
 
 ## Follow-up Questions
 
@@ -129,8 +129,8 @@ return candidates.Where(IsPromoted).Take(10).ToList();  // client-side past this
 
 ## Common Mistakes
 
-- Declaring a repository method as `public IEnumerable<Product> Search(...)` and returning a LINQ chain — callers can no longer compose new `Where` calls translatable to SQL.
-- Using `FirstOrDefault(predicate)` on an `IEnumerable<Product>` wrapper of a DbSet — the method materialises everything before filtering.
-- Assuming all methods translate. `DateTime.Now`, `Regex.IsMatch`, `MyStatic()` — none do. Check logs for translation warnings.
+- Declaring a repository method as `public IEnumerable<Product> Search(...)` and returning a LINQ chain: callers can no longer compose new `Where` calls translatable to SQL.
+- Using `FirstOrDefault(predicate)` on an `IEnumerable<Product>` wrapper of a DbSet: the method materialises everything before filtering.
+- Assuming all methods translate. `DateTime.Now`, `Regex.IsMatch`, `MyStatic()`: none do. Check logs for translation warnings.
 - Forgetting that `Take(n)` without `OrderBy` is non-deterministic across databases. Tests pass locally on SQLite, fail in prod on SQL Server.
-- Logging `IQueryable<T>` in a debugger watch window — triggers `ToString()` which calls the provider and may emit a query. (EF Core prints the SQL text safely, but some providers don't.)
+- Logging `IQueryable<T>` in a debugger watch window: triggers `ToString()` which calls the provider and may emit a query. (EF Core prints the SQL text safely, but some providers don't.)

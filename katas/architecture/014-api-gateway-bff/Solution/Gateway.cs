@@ -8,10 +8,10 @@ public interface IRecommendationService { Task<List<string>> ForUserAsync(int us
 public sealed record UserDto(int Id, string Name, string Email, DateTimeOffset JoinedAt);
 public sealed record OrderDto(int Id, decimal Total, DateTime PlacedAt);
 
-// What the WEB BFF returns — desktop-shaped, all the data the dashboard needs.
+// What the WEB BFF returns: desktop-shaped, all the data the dashboard needs.
 public sealed record WebDashboard(int UserId, string Name, IReadOnlyList<OrderDto> RecentOrders, IReadOnlyList<string> Recommendations);
 
-// What the MOBILE BFF returns — slimmer, fewer fields, optimised for bandwidth.
+// What the MOBILE BFF returns: slimmer, fewer fields, optimised for bandwidth.
 public sealed record MobileDashboard(int UserId, string FirstName, int OrderCount, decimal LastOrderTotal);
 
 // The Backend-For-Frontend layer. Each client gets its own facade.
@@ -31,7 +31,7 @@ public class WebBff
 
     public async Task<WebDashboard?> GetDashboardAsync(int userId, CancellationToken ct)
     {
-        // Parallel fetches — fan out, then aggregate.
+        // Parallel fetches: fan out, then aggregate.
         var userTask = _users.GetAsync(userId, ct);
         var ordersTask = _orders.GetForUserAsync(userId, ct);
         var recosTask = _recos.ForUserAsync(userId, ct);

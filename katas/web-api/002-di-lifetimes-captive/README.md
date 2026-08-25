@@ -1,6 +1,6 @@
 ---
 id: web-api/002-di-lifetimes-captive
-title: "Why is the same DbContext being shared across concurrent requests — and how does ASP.NET Core try to stop you?"
+title: "Why is the same DbContext being shared across concurrent requests, and how does ASP.NET Core try to stop you?"
 topic: web-api
 subtopic: dependency-injection
 difficulty: senior
@@ -37,7 +37,7 @@ Under load, you get `InvalidOperationException: A second operation was started o
 
 ```csharp
 services.AddDbContext<AppDb>();                    // scoped
-services.AddScoped<IUserCache, UserCache>();       // keep it scoped — one per request
+services.AddScoped<IUserCache, UserCache>();       // keep it scoped: one per request
 
 // If UserCache MUST be singleton, inject a factory:
 services.AddSingleton<IUserCache>(sp => new UserCache(sp.GetRequiredService<IDbContextFactory<AppDb>>()));
@@ -62,7 +62,7 @@ Three lifetimes, three contracts.
 | Scoped      | Scope (request in web apps) | The scope                       |
 | Transient   | Resolution                  | Parent scope that resolved it   |
 
-A **captive dependency** is a consumer with a longer lifetime than its dependency. Singleton captures Scoped means the Scoped instance lives as long as the Singleton — forever — while the container thinks it can dispose the Scoped at end-of-request. Result: the same `AppDb` serves all requests forever. `DbContext` is explicitly not thread-safe and relies on scope == request to keep each pipeline isolated.
+A **captive dependency** is a consumer with a longer lifetime than its dependency. Singleton captures Scoped means the Scoped instance lives as long as the Singleton (forever), while the container thinks it can dispose the Scoped at end-of-request. Result: the same `AppDb` serves all requests forever. `DbContext` is explicitly not thread-safe and relies on scope == request to keep each pipeline isolated.
 
 ```text
 Request 1 scope             Request 2 scope            Request 3 scope
@@ -79,27 +79,27 @@ Request 1 scope             Request 2 scope            Request 3 scope
                        returns garbage
 ```
 
-**`ValidateScopes`** (`builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true)`, on by default in Development) makes the container throw at resolution time when a scoped service is resolved from the root scope or captured by a singleton. It turns a dormant race into a startup crash. Turn it on in all environments — there's no cost at steady state.
+**`ValidateScopes`** (`builder.Host.UseDefaultServiceProvider(o => o.ValidateScopes = true)`, on by default in Development) makes the container throw at resolution time when a scoped service is resolved from the root scope or captured by a singleton. It turns a dormant race into a startup crash. Turn it on in all environments: there's no cost at steady state.
 
 **`ValidateOnBuild`** walks every registration at startup and tries to build each, catching captive dependencies and missing registrations up front. Recommended.
 
 **Why AddDbContext is Scoped.** DbContext carries a change tracker, an active SQL connection pool handle, and lazy-loading state. Two concurrent operations on the same instance corrupt the tracker. Scoped == one per request lines up with the one-connection-per-request model most apps want. Transient would allocate a DbContext per injection site inside the same request (you often have 3-4), wasting change-tracker memory and complicating unit-of-work. Singleton corrupts everything, as above.
 
-**HttpClient bug.** Captive `HttpClient` is a different story: `HttpClient` is *supposed* to be long-lived (socket pooling). Holding one forever in a singleton is conventional wisdom — but it breaks DNS refresh and chokes on connection reuse problems. The modern fix is `IHttpClientFactory` (singleton factory that owns a rotating pool of `HttpMessageHandler`s), and inject `HttpClient` transiently via `AddHttpClient<T>`.
+**HttpClient bug.** Captive `HttpClient` is a different story: `HttpClient` is *supposed* to be long-lived (socket pooling). Holding one forever in a singleton is conventional wisdom, but it breaks DNS refresh and chokes on connection reuse problems. The modern fix is `IHttpClientFactory` (singleton factory that owns a rotating pool of `HttpMessageHandler`s), and inject `HttpClient` transiently via `AddHttpClient<T>`.
 
 ## Tradeoffs
 
 - **`IDbContextFactory<T>`** is the cleanest escape hatch for singletons that *must* touch the DB. It's itself singleton; each `CreateDbContextAsync` makes a short-lived instance you control and `await using`.
 - **Scoped-by-default for your code.** Unless a service is truly stateless (utility formatter, configuration) and benefits from singleton caching, start with Scoped. Singleton introduces testability and captive-dep hazards; Transient encourages hidden stateful-ness that should be explicit.
 - **`IOptionsSnapshot<T>` is scoped; `IOptions<T>` is singleton; `IOptionsMonitor<T>` is singleton with change notifications.** Picking the wrong one silently works until someone expects per-request reconfiguration. Match the lifetime to your refresh semantics.
-- **Explicit `IServiceScopeFactory` in a singleton** — resolve `IServiceScopeFactory`, create a scope inside a method, resolve whatever you need. Works; but now the singleton is doing the scope owner's job. Prefer factory pattern for DB contexts and options pattern for config.
+- **Explicit `IServiceScopeFactory` in a singleton.** Resolve `IServiceScopeFactory`, create a scope inside a method, resolve whatever you need. Works; but now the singleton is doing the scope owner's job. Prefer factory pattern for DB contexts and options pattern for config.
 
 ## Alternatives
 
 1. **Change UserCache to Scoped.** Simplest fix. The name "cache" may suggest long-lived, but if the cache only exists to amortise queries within a request, Scoped is correct.
 2. **Move the cache state to a singleton store + keep DB access scoped.** `CacheStore` (singleton, threadsafe `ConcurrentDictionary`) + `UserCacheLookup` (scoped, takes `CacheStore` and `AppDb`). Clearly separates shared state from per-request DB work.
 3. **Inject `IServiceScopeFactory` in the singleton** and open a scope per operation. Functional, but buried-scope usage is a code smell. Do this in frameworks, not applications.
-4. **Turn DbContext into a Singleton with `DbContextPool`.** No — `DbContextPool` pools the *context instances*, but the pool is plumbed behind `AddDbContext`/`AddDbContextPool`, which is still scoped to the request. Don't DIY this.
+4. **Turn DbContext into a Singleton with `DbContextPool`.** No: `DbContextPool` pools the *context instances*, but the pool is plumbed behind `AddDbContext`/`AddDbContextPool`, which is still scoped to the request. Don't DIY this.
 
 ## Follow-up Questions
 
@@ -112,7 +112,7 @@ Request 1 scope             Request 2 scope            Request 3 scope
 ## Common Mistakes
 
 - Making a cache singleton "for perf" without checking what's injected into it.
-- Using the root `IServiceProvider` in a singleton to `GetService<Scoped>()` — returns the root-scoped (singleton-ish) instance. This is the exact failure mode `ValidateScopes` catches.
-- `await using var scope = _sp.CreateAsyncScope();` inside a long-running loop without disposing each iteration — scopes accumulate, scoped DbContexts accumulate, OutOfMemory in hours.
+- Using the root `IServiceProvider` in a singleton to `GetService<Scoped>()`: returns the root-scoped (singleton-ish) instance. This is the exact failure mode `ValidateScopes` catches.
+- `await using var scope = _sp.CreateAsyncScope();` inside a long-running loop without disposing each iteration: scopes accumulate, scoped DbContexts accumulate, OutOfMemory in hours.
 - Registering the same concrete class under two interfaces and expecting one shared instance. DI resolves each interface to its own instance unless you forward with `services.AddScoped<IOne, Impl>(); services.AddScoped<ITwo>(sp => sp.GetRequiredService<Impl>());`.
-- Assuming `Transient` fixes threading issues. It doesn't — transient instances share any state their constructor parameters share.
+- Assuming `Transient` fixes threading issues. It doesn't: transient instances share any state their constructor parameters share.

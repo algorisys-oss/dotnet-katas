@@ -12,7 +12,7 @@ public class MulticastDelegatesTests
         chain += x => x * 10;
         chain += x => x - 7;
 
-        // 5+1=6, 5*10=50, 5-7=-2 — but multicast invocation discards all but the LAST result.
+        // 5+1=6, 5*10=50, 5-7=-2, but multicast invocation discards all but the LAST result.
         Assert.Equal(-2, MulticastDelegates.InvokeAll(chain, 5));
     }
 

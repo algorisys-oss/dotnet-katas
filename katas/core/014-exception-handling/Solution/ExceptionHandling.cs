@@ -1,6 +1,6 @@
 namespace Solution;
 
-// Custom exception — used for domain-specific failures.
+// Custom exception: used for domain-specific failures.
 public class InsufficientBalanceException : Exception
 {
     public decimal RequestedAmount { get; }
@@ -45,14 +45,14 @@ public class FundsTransfer
         }
     }
 
-    // WRONG way to rethrow — destroys the original stack trace.
+    // WRONG way to rethrow: destroys the original stack trace.
     public static void RethrowBad(Action body)
     {
         try { body(); }
         catch (Exception ex) { throw ex; }      // ← stack trace reset to THIS line
     }
 
-    // RIGHT way — preserves original stack trace.
+    // RIGHT way: preserves original stack trace.
     public static void RethrowGood(Action body)
     {
         try { body(); }
@@ -63,7 +63,7 @@ public class FundsTransfer
         }
     }
 
-    // Throw a new exception WRAPPING the original — preserves cause via InnerException.
+    // Throw a new exception WRAPPING the original: preserves cause via InnerException.
     public static void RethrowWrapped(Action body)
     {
         try { body(); }
@@ -73,7 +73,7 @@ public class FundsTransfer
         }
     }
 
-    // Exception filter (when clause) — only catch when the predicate is true.
+    // Exception filter (when clause): only catch when the predicate is true.
     public static string ClassifyError(Action body)
     {
         try { body(); return "ok"; }

@@ -35,7 +35,7 @@ public sealed record Customer(
     Address Address,
     decimal Balance);
 
-// The ANTI-CORRUPTION LAYER — the only place that knows the legacy shape.
+// The ANTI-CORRUPTION LAYER: the only place that knows the legacy shape.
 // Translates between the two models in both directions.
 public class CustomerAcl
 {

@@ -39,7 +39,7 @@ public class IoTIngestionTests
                 await Task.Yield();
             });
 
-        // Send many events for the same device — all should land on the same shard.
+        // Send many events for the same device: all should land on the same shard.
         for (int i = 0; i < 100; i++)
             pipeline.TryEnqueue(new TelemetryEvent("device-A", DateTimeOffset.UtcNow, i));
 

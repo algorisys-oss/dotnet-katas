@@ -6,7 +6,7 @@ using Polly;
 
 namespace Solution;
 
-// Typed client — wraps HttpClient for a single downstream service.
+// Typed client: wraps HttpClient for a single downstream service.
 // Lifetime is managed by IHttpClientFactory; this object is transient.
 public class WeatherClient
 {
@@ -66,7 +66,7 @@ public static class HttpClientRegistration
             // Per-attempt timeout (each individual try has its own deadline).
             options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
 
-            // Total request timeout — the entire pipeline (retries + breaker) must finish here.
+            // Total request timeout: the entire pipeline (retries + breaker) must finish here.
             options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(15);
         });
 

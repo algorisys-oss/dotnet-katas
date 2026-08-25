@@ -18,7 +18,7 @@ public class ShopDb : DbContext
 
 public static class BulkUpdates
 {
-    // SLOW — load every row, mutate, SaveChanges. Sends N UPDATE statements.
+    // SLOW: load every row, mutate, SaveChanges. Sends N UPDATE statements.
     public static async Task<int> SlowBumpPriceAsync(ShopDb db, decimal increment, CancellationToken ct)
     {
         var products = await db.Products.ToListAsync(ct);
@@ -26,7 +26,7 @@ public static class BulkUpdates
         return await db.SaveChangesAsync(ct);
     }
 
-    // FAST — translates to a single UPDATE SQL statement, no entity tracking, no per-row round-trip.
+    // FAST: translates to a single UPDATE SQL statement, no entity tracking, no per-row round-trip.
     public static async Task<int> FastBumpPriceAsync(ShopDb db, decimal increment, CancellationToken ct) =>
         await db.Products.ExecuteUpdateAsync(
             sp => sp.SetProperty(p => p.Price, p => p.Price + increment),

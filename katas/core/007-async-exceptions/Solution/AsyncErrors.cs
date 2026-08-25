@@ -50,7 +50,7 @@ public static class AsyncErrors
         var t2 = ThrowAfterDelay(1);
         var both = Task.WhenAll(t1, t2);
         try { await both; }
-        catch { /* swallow — we want the Task.Exception below */ }
+        catch { /* swallow: we want the Task.Exception below */ }
 
         // The Task itself holds an AggregateException with all inner exceptions.
         return both.Exception!.InnerExceptions.Count;

@@ -17,8 +17,8 @@ You are asked to:
 
 1. Walk through what's wrong with the class in SOLID terms.
 2. Refactor to extract concerns. Name each extracted interface and class.
-3. Add a new "bulk-buy" discount rule *without modifying the discount calculator* — show OCP in practice.
-4. Where does the refactor stop paying off? Don't over-engineer — pick a concrete stopping line.
+3. Add a new "bulk-buy" discount rule *without modifying the discount calculator*: show OCP in practice.
+4. Where does the refactor stop paying off? Don't over-engineer: pick a concrete stopping line.
 
 ## Clarifying Questions
 
@@ -38,7 +38,7 @@ public interface ICartValidator
     ValidationResult Validate(Cart cart);
 }
 
-// 2. Pricing — SRP for discount+tax; OCP for adding rules
+// 2. Pricing: SRP for discount+tax; OCP for adding rules
 public interface IDiscountRule
 {
     decimal Apply(Cart cart, decimal runningTotal);
@@ -59,7 +59,7 @@ public interface IPaymentGateway
 public interface IOrderRepository { Task SaveAsync(Order order, CancellationToken ct); }
 public interface IOrderNotifier  { Task NotifyAsync(Order order, CancellationToken ct); }
 
-// Orchestrator — small, dependency-injected, does no work itself
+// Orchestrator: small, dependency-injected, does no work itself
 public sealed class CheckoutService
 {
     private readonly ICartValidator _validator;
@@ -99,7 +99,7 @@ public sealed class CheckoutService
 }
 ```
 
-OCP in action — add `BulkBuyDiscount` as a new `IDiscountRule`:
+OCP in action: add `BulkBuyDiscount` as a new `IDiscountRule`:
 
 ```csharp
 public sealed class BulkBuyDiscount : IDiscountRule
@@ -108,7 +108,7 @@ public sealed class BulkBuyDiscount : IDiscountRule
         cart.TotalItems >= 10 ? runningTotal * 0.95m : runningTotal;
 }
 
-// Registered in DI — the pricing calculator iterates rules; no existing code changed.
+// Registered in DI: the pricing calculator iterates rules; no existing code changed.
 services.AddScoped<IDiscountRule, LoyaltyDiscount>();
 services.AddScoped<IDiscountRule, CouponDiscount>();
 services.AddScoped<IDiscountRule, SeasonalDiscount>();
@@ -124,7 +124,7 @@ services.AddScoped<IDiscountRule, BulkBuyDiscount>();       // ← new, no edits
 - **DIP (Dependency Inversion).** Concrete `SendGrid`, `StripeClient`, `SqlOrderRepo` news'd inside the method. Nothing is mockable.
 - **LSP / ISP.** Not the dominant problem here; mention if the interviewer asks.
 
-**Refactor order.** Extract the easiest-to-isolate concern first, usually the side-effect boundaries: persistence and notification. Then the value-calculator: pricing. Then payment. The orchestrator is what's left — ideally short enough to fit on a screen.
+**Refactor order.** Extract the easiest-to-isolate concern first, usually the side-effect boundaries: persistence and notification. Then the value-calculator: pricing. Then payment. The orchestrator is what's left: ideally short enough to fit on a screen.
 
 ```text
 Before:                          After:
@@ -145,17 +145,17 @@ Before:                          After:
 
 ## Tradeoffs
 
-- **Number of interfaces.** Five is right for this problem. One interface per concern you need to swap or mock. Don't create `ICheckoutService` just because DI prefers interfaces — if there's only one implementation forever, you're adding indirection without the extensibility win.
-- **`IEnumerable<IDiscountRule>` injection.** DI containers resolve a collection from all registered implementations. Order of application matters — either enforce via a `Priority` property on the rule, or register in a deterministic order. Don't rely on registration order.
-- **Orchestrator knows too much?** Only the happy-path sequence. If one step introduces branch logic (e.g., "if risk-score > X, also call Y"), that's new policy — *another* class, `RiskyCheckoutService`, not a flag inside the orchestrator.
-- **Over-engineering signal.** If an interface has one implementation, one mock, and one caller — delete it. Concrete class is fine.
+- **Number of interfaces.** Five is right for this problem. One interface per concern you need to swap or mock. Don't create `ICheckoutService` just because DI prefers interfaces: if there's only one implementation forever, you're adding indirection without the extensibility win.
+- **`IEnumerable<IDiscountRule>` injection.** DI containers resolve a collection from all registered implementations. Order of application matters: either enforce via a `Priority` property on the rule, or register in a deterministic order. Don't rely on registration order.
+- **Orchestrator knows too much?** Only the happy-path sequence. If one step introduces branch logic (e.g., "if risk-score > X, also call Y"), that's new policy: *another* class, `RiskyCheckoutService`, not a flag inside the orchestrator.
+- **Over-engineering signal.** If an interface has one implementation, one mock, and one caller: delete it. Concrete class is fine.
 
 ## Alternatives
 
 1. **Decorator pattern** for cross-cutting concerns: `LoggingPaymentGateway` wraps the real one, adds logs around `ChargeAsync`. Keeps the core code uncluttered.
 2. **Mediator + Commands** (MediatR-style): `CheckoutCommand` dispatched to a single handler; pipeline behaviors around it. Powerful; easily over-used.
 3. **Saga / workflow engine** (Elsa, Temporal, Azure Durable) for checkout flows that must survive restarts, compensate, wait on external triggers. Justified when the orchestrator is genuinely async across hours/days.
-4. **Transaction Script** (Fowler) — sometimes a 200-line method is *right*. For a one-off batch job that runs nightly and no one will extend, SRP/OCP overhead pays nothing back. Ship the transaction script.
+4. **Transaction Script** (Fowler): sometimes a 200-line method is *right*. For a one-off batch job that runs nightly and no one will extend, SRP/OCP overhead pays nothing back. Ship the transaction script.
 
 ## Follow-up Questions
 
@@ -167,8 +167,8 @@ Before:                          After:
 
 ## Common Mistakes
 
-- Extracting every line into a separate class with its own interface. `ICustomerLookupService`, `IAddressFormatterService`, `IOrderIdGenerator` — tests become mock jungles, the domain model is unreadable.
+- Extracting every line into a separate class with its own interface. `ICustomerLookupService`, `IAddressFormatterService`, `IOrderIdGenerator`: tests become mock jungles, the domain model is unreadable.
 - "Refactoring" by moving code between files without changing its shape. Nothing got testable; the blast radius is still one `edit` per rule.
-- Marker interfaces (`IHaveDiscount`, `IMaybeTaxable`) — SOLID doesn't mean "one interface per adjective".
+- Marker interfaces (`IHaveDiscount`, `IMaybeTaxable`): SOLID doesn't mean "one interface per adjective".
 - Creating the 5 interfaces and then making one concrete implementation consume all five directly (god class with DI). The orchestrator's job is coordination, not re-aggregation.
 - Shipping the refactor with no tests locked in, expecting the behaviour not to drift. Pin behaviour with characterisation tests before you touch a line.

@@ -1,11 +1,11 @@
 namespace Solution;
 
-// Bulkhead — bounded concurrency for a downstream resource. Excess requests
+// Bulkhead: bounded concurrency for a downstream resource. Excess requests
 // either queue (up to a cap), shed load, or fail fast.
 //
 // Design: two semaphores.
-//   _execSlot   — counts available execution slots (= MaxConcurrency).
-//   _totalSlot  — counts total in-flight + queued (= MaxConcurrency + MaxQueueDepth).
+//   _execSlot  : counts available execution slots (= MaxConcurrency).
+//   _totalSlot : counts total in-flight + queued (= MaxConcurrency + MaxQueueDepth).
 // A request first claims a totalSlot (immediate, non-blocking → shed if full).
 // Then waits for an execSlot to free. Cancellation just releases the totalSlot.
 public class Bulkhead

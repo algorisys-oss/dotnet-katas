@@ -11,7 +11,7 @@ public static class FisherYates
         }
     }
 
-    // Biased version — picks j from [0, n) every time, including past indexes.
+    // Biased version: picks j from [0, n) every time, including past indexes.
     public static void BiasedShuffle<T>(IList<T> list, Random rng)
     {
         int n = list.Count;

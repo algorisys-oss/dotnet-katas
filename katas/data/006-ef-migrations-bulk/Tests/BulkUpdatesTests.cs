@@ -69,7 +69,7 @@ public class BulkUpdatesTests : IAsyncLifetime
     {
         await using var db = new ShopDb(_options);
         var n = await BulkUpdates.MarkCheapAsDiscontinuedAsync(db, threshold: 60m, default);
-        Assert.Equal(2, n);   // P2 (50) and P3 (25) — both already discontinued or now marked
+        Assert.Equal(2, n);   // P2 (50) and P3 (25): both already discontinued or now marked
 
         await using var verify = new ShopDb(_options);
         var marked = await verify.Products.Where(p => p.Discontinued).Select(p => p.Name).OrderBy(x => x).ToListAsync();
@@ -83,7 +83,7 @@ public class BulkUpdatesTests : IAsyncLifetime
 
         await BulkUpdates.FastBumpPriceAsync(db, 1m, default);
 
-        // ExecuteUpdateAsync bypasses the change tracker — nothing tracked.
+        // ExecuteUpdateAsync bypasses the change tracker: nothing tracked.
         Assert.Empty(db.ChangeTracker.Entries());
     }
 }

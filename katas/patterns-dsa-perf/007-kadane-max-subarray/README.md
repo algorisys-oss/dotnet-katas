@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/007-kadane-max-subarray
-title: "Find the contiguous subarray with the largest sum — and explain why best=0 is wrong"
+title: "Find the contiguous subarray with the largest sum, and explain why best=0 is wrong"
 topic: patterns-dsa-perf
 subtopic: arrays
 difficulty: mid
@@ -25,10 +25,10 @@ Bonus: also return the start/end indices of the winning subarray.
 
 ## Clarifying Questions
 
-- Can the array be empty? If yes, what should `MaxSum([])` return — 0, throw, or `int.MinValue`?
+- Can the array be empty? If yes, what should `MaxSum([])` return: 0, throw, or `int.MinValue`?
 - Are values bounded? If sums could overflow `int`, switch to `long` accumulator.
 - Do you need only the sum, or also the indices? Tracking bounds is a different inner loop.
-- Multiple subarrays tie for the max — return any one, or all?
+- Multiple subarrays tie for the max: return any one, or all?
 
 ## Solution
 
@@ -67,7 +67,7 @@ if (running > best) { best = running; start = candidateStart; end = i; }
 
 ## Walkthrough
 
-**Why initialising `best = 0` is wrong.** If every element is negative, the maximum *non-empty* contiguous sum is the largest (least negative) single element. With `best = 0`, you'd return `0` — implying the empty subarray, which the problem disallows. This is the canonical follow-up question that separates candidates who memorised the algorithm from ones who understand it.
+**Why initialising `best = 0` is wrong.** If every element is negative, the maximum *non-empty* contiguous sum is the largest (least negative) single element. With `best = 0`, you'd return `0`: implying the empty subarray, which the problem disallows. This is the canonical follow-up question that separates candidates who memorised the algorithm from ones who understand it.
 
 The fix is initialising `best = running = nums[0]` and starting the loop at `i = 1`. That guarantees at least one element is "in" the answer.
 
@@ -80,8 +80,8 @@ best[i]    = max(best[i-1], running[i])
 
 Two observations:
 
-1. `running[i]` only depends on `running[i-1]` — collapse the array of `running[]` to a single int.
-2. `best[i]` similarly only depends on `best[i-1]` — same collapse.
+1. `running[i]` only depends on `running[i-1]`: collapse the array of `running[]` to a single int.
+2. `best[i]` similarly only depends on `best[i-1]`: same collapse.
 
 Result: O(n) time, O(1) space.
 
@@ -108,7 +108,7 @@ for (int i = 0; i < n; i++)
 }
 ```
 
-That's the "compute sum of slice" cleverly: instead of `O(n³)` with a third inner loop summing `nums[i..j]`, we accumulate as we extend `j`. Worth understanding why the inner-inner loop disappears — it's the same telescoping that makes Kadane's possible.
+That's the "compute sum of slice" cleverly: instead of `O(n³)` with a third inner loop summing `nums[i..j]`, we accumulate as we extend `j`. Worth understanding why the inner-inner loop disappears: it's the same telescoping that makes Kadane's possible.
 
 ```text
 Best path traced through the classic input:
@@ -127,7 +127,7 @@ i=8: max(4, 1+4=5) → running=5, best=6
 
 ## Tradeoffs
 
-- **Kadane's O(n) vs naive O(n²):** at n=1000 the difference is ~1ms vs ~1µs — irrelevant. At n=1M, naive is unusable. Use Kadane's by default; the brute force exists in your test suite as an oracle.
+- **Kadane's O(n) vs naive O(n²):** at n=1000 the difference is ~1ms vs ~1µs; irrelevant. At n=1M, naive is unusable. Use Kadane's by default; the brute force exists in your test suite as an oracle.
 - **`Math.Max` vs explicit `if`:** identical IL after JIT inlining. Choose for readability.
 - **`ReadOnlySpan<int>` vs `int[]`:** Span lets the same function work on `int[]`, `ArraySegment<int>`, and stackalloc'd buffers. No allocation cost.
 - **Returning indices** doubles the bookkeeping but adds genuine value to the caller. Consider whether downstream code actually needs them.
@@ -135,18 +135,18 @@ i=8: max(4, 1+4=5) → running=5, best=6
 
 ## Alternatives
 
-1. **Divide-and-conquer.** O(n log n) — split, recursively compute max in left, right, and crossing-the-middle. Good for "explain a divide-and-conquer algorithm" questions but objectively worse than Kadane's here.
+1. **Divide-and-conquer.** O(n log n): split, recursively compute max in left, right, and crossing-the-middle. Good for "explain a divide-and-conquer algorithm" questions but objectively worse than Kadane's here.
 2. **Prefix sums.** Compute `prefix[i] = sum(nums[0..i])`. The max subarray sum is `max(prefix[j] - min(prefix[k] for k < j))`. O(n) time, but requires O(n) space for `prefix`. Useful when you need *multiple* range queries.
 3. **Maximum product subarray** (variant). Track both max and min running products because a negative times a negative may flip to the largest.
-4. **Sliding window with constraints.** If the problem adds "subarray length ≤ K", Kadane's stops working — needs a deque-based monotonic queue.
+4. **Sliding window with constraints.** If the problem adds "subarray length ≤ K", Kadane's stops working: needs a deque-based monotonic queue.
 
 ## Follow-up Questions
 
-- What if the problem asked for the *minimum* subarray sum? (Symmetric — swap max/min.)
+- What if the problem asked for the *minimum* subarray sum? (Symmetric, swap max/min.)
 - Modify it for *circular* arrays (the subarray can wrap from end to start).
-- The interviewer says "the array has 10 billion elements streamed from disk". What changes? (One pass, fixed memory — Kadane's is already streaming-friendly. Brute force is dead.)
+- The interviewer says "the array has 10 billion elements streamed from disk". What changes? (One pass, fixed memory: Kadane's is already streaming-friendly. Brute force is dead.)
 - Why does this not generalise to "max sum subset" (non-contiguous)? Hint: that's just sum-of-positives.
-- How do you parallelise this? (Block-decompose with prefix/suffix sums per block — combine blocks linearly.)
+- How do you parallelise this? (Block-decompose with prefix/suffix sums per block: combine blocks linearly.)
 
 ## Common Mistakes
 
@@ -154,4 +154,4 @@ i=8: max(4, 1+4=5) → running=5, best=6
 - Resetting `running = 0` instead of `running = nums[i]`. Equivalent for some inputs, but breaks bounds-tracking.
 - Off-by-one when tracking bounds: forgetting to update `start` when restarting, or updating `end` only on the restart-branch.
 - Using `int` accumulator when sums can overflow `int`.
-- Returning the slice itself rather than the sum — re-allocates when the caller didn't ask for it.
+- Returning the slice itself rather than the sum: re-allocates when the caller didn't ask for it.

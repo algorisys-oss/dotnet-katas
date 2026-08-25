@@ -56,7 +56,7 @@ public class CqrsTests
     {
         // The write side persisting an order doesn't auto-populate the read side.
         // In production a projection / event handler would update the read store
-        // asynchronously — eventual consistency.
+        // asynchronously: eventual consistency.
         var write = new InMemoryWriteStore();
         var read = new InMemoryReadStore();
         var place = new PlaceOrderHandler(write);

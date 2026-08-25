@@ -102,7 +102,7 @@ public class ResilientHttpClientTests
         var c1 = sp.GetRequiredService<WeatherClient>();
         var c2 = sp.GetRequiredService<WeatherClient>();
 
-        // IHttpClientFactory makes the typed client transient — different instances per request.
+        // IHttpClientFactory makes the typed client transient: different instances per request.
         Assert.NotSame(c1, c2);
     }
 }

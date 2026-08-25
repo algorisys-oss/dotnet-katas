@@ -18,7 +18,7 @@ public static class MajorityElement
         return candidate;
     }
 
-    // Verifying pass — needed when the input may not contain a true majority.
+    // Verifying pass: needed when the input may not contain a true majority.
     public static int? FindMajorityStrict(ReadOnlySpan<int> nums)
     {
         if (nums.IsEmpty) return null;

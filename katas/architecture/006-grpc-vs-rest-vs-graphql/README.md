@@ -1,6 +1,6 @@
 ---
 id: architecture/006-grpc-vs-rest-vs-graphql
-title: "gRPC vs REST vs GraphQL — pick the right protocol for the right job"
+title: "gRPC vs REST vs GraphQL: pick the right protocol for the right job"
 topic: architecture
 subtopic: api-design
 difficulty: senior
@@ -15,7 +15,7 @@ Architect-level question:
 
 > "Discuss the architectural trade-offs between gRPC, GraphQL, and REST for internal service-to-service communication."
 
-Three protocols. None is universally right. Build tiny illustrative shapes for each and explain when each one is the better answer — for **internal** services and for **public** APIs.
+Three protocols. None is universally right. Build tiny illustrative shapes for each and explain when each one is the better answer: for **internal** services and for **public** APIs.
 
 ## Clarifying Questions
 
@@ -30,14 +30,14 @@ Three protocols. None is universally right. Build tiny illustrative shapes for e
 Three minimal shapes:
 
 ```csharp
-// REST — resource + verb + JSON
+// REST: resource + verb + JSON
 public Product Get(int id) => _store[id];
 public Product Create(Product p) { _store[p.Id] = p; return p; }
 
-// gRPC — typed request/response, contract-first via .proto
+// gRPC: typed request/response, contract-first via .proto
 public Task<GetProductResponse> GetProductAsync(GetProductRequest req, CancellationToken ct);
 
-// GraphQL — client-shaped response
+// GraphQL: client-shaped response
 public Dictionary<string, object?> Query(int id, ISet<string> fieldsToReturn);
 ```
 
@@ -56,7 +56,7 @@ public Dictionary<string, object?> Query(int id, ISet<string> fieldsToReturn);
 | **Discoverability** | URL conventions, docs      | .proto file is the spec       | introspection query             |
 | **Best for**        | public APIs, CRUD          | internal RPC, polyglot fleets | aggregator APIs, mobile/UI BFFs |
 
-### REST — the default
+### REST: the default
 
 The most common choice. Resources have URLs (`/products/42`); HTTP verbs encode intent (`GET`, `POST`, `PUT`, `DELETE`); JSON is the wire format.
 
@@ -67,7 +67,7 @@ The most common choice. Resources have URLs (`/products/42`); HTTP verbs encode 
 
 ❌ **Loose typing.** OpenAPI is bolted on, often drifts from reality. Wrong field name → 200 OK with broken behaviour.
 ❌ **Over-fetch / under-fetch.** Mobile clients pull 5 KB to render 200 bytes; or make 5 sequential calls (waterfall) when one would do.
-❌ **Versioning is awkward.** `/v2/` URL paths, header-based, content negotiation — all valid, all annoying.
+❌ **Versioning is awkward.** `/v2/` URL paths, header-based, content negotiation: all valid, all annoying.
 
 REST is the right answer when:
 
@@ -75,7 +75,7 @@ REST is the right answer when:
 - The shape is mostly CRUD.
 - The team values simplicity over throughput.
 
-### gRPC — the typed RPC
+### gRPC: the typed RPC
 
 Contract-first: define services and messages in a `.proto` file, generate client + server code in any language. Wire format is binary protobuf, transport is HTTP/2.
 
@@ -107,7 +107,7 @@ gRPC is the right answer when:
 - Throughput / latency matters (5+ services per request, or 100k+ req/s).
 - Streaming is a first-class need.
 
-### GraphQL — client-shaped responses
+### GraphQL: client-shaped responses
 
 The client describes the response shape; the server fulfils only what's asked.
 
@@ -145,7 +145,7 @@ For internal RPC with no browser involvement:
 
 - **gRPC wins on throughput, type safety, and streaming.** This is its happy path.
 - **REST is fine** for low-traffic admin or batch APIs where simplicity trumps performance.
-- **GraphQL is the wrong fit** internally — it's a client-aggregation pattern, not a service-mesh communication pattern.
+- **GraphQL is the wrong fit** internally: it's a client-aggregation pattern, not a service-mesh communication pattern.
 
 Most modern .NET internal architectures pick **gRPC for service-to-service** and **REST for public-facing endpoints**, sometimes with **GraphQL as a Backend-for-Frontend** in front of multiple internal services.
 
@@ -167,9 +167,9 @@ Most modern .NET internal architectures pick **gRPC for service-to-service** and
 
 ### What about OData / SignalR / SOAP?
 
-- **OData** — REST + queryable. Niche; mostly Microsoft / enterprise CRUD.
-- **SignalR** — WebSocket abstraction for real-time push. Different problem; complementary, not competitive.
-- **SOAP** — XML-based, contract-first, enterprise legacy. Almost never the right new choice.
+- **OData.** REST + queryable. Niche; mostly Microsoft / enterprise CRUD.
+- **SignalR.** WebSocket abstraction for real-time push. Different problem; complementary, not competitive.
+- **SOAP.** XML-based, contract-first, enterprise legacy. Almost never the right new choice.
 
 ### Versioning across the three
 
@@ -179,7 +179,7 @@ Most modern .NET internal architectures pick **gRPC for service-to-service** and
 | gRPC     | New `.proto` package per major version; field tags are forever |
 | GraphQL  | Add new fields, deprecate old ones with `@deprecated`. Pure additive. |
 
-GraphQL has the cleanest versioning story in theory — never break, always add. In practice, deprecated fields linger forever and the schema bloats.
+GraphQL has the cleanest versioning story in theory: never break, always add. In practice, deprecated fields linger forever and the schema bloats.
 
 ### Performance numbers (rough, .NET 9)
 
@@ -206,32 +206,39 @@ Most architectures end up with **two** protocols: REST or GraphQL on the edge, g
 
 ## Tradeoffs
 
-- **REST** — simplest, most universal; mediocre at scale and type safety.
-- **gRPC** — best for internal RPC; awkward for browsers; requires code-gen.
-- **GraphQL** — best for client-aggregator BFFs; complex server-side; caching is hard.
-- **None of them are wrong** — the wrong choice is picking based on hype.
+The first question is not which is fastest but who is calling. A browser rules gRPC out unless you accept a `grpc-web` proxy in the path. An unknown third-party consumer rules out anything that needs code generated from your `.proto`. Once the caller is a service you own inside a fleet you control, those constraints fall away and throughput and type safety get to decide.
+
+Internally the numbers justify gRPC: roughly 1.5 ms against REST's 3 ms, 80k req/s against 30k on a single core, protobuf payloads at 30-50 % of the JSON equivalent. Those gaps widen with payload size and call depth, so a request fanning out to five services compounds the difference five times. You pay in build pipeline. `protoc` joins the build, every `.proto` change regenerates clients in every consuming language, and binary on the wire means `tcpdump` stops helping you.
+
+REST's advantage was never performance. It is that HTTP caching, CDNs, proxies, log aggregators, `curl`, and every developer already understand it, and adding an endpoint needs no generation step. That is worth more than 2× throughput on an admin API serving 40 requests a minute and worth nothing on a hot internal path. Its real cost is that the contract is a document rather than a compiler check, so a renamed field returns 200 OK with broken behaviour.
+
+GraphQL solves over-fetch, and it is the wrong tool wherever that is not the problem. A mobile client rendering 200 bytes out of a 5 KB response, or a screen needing three resources in one round-trip, is what it was built for. It charges a resolver per field with N+1 as the default until DataLoader is wired, per-field authorisation across every type in the schema, and caching you build yourself because every query is unique. Query-complexity limits are not optional either, since a deeply nested query is a denial-of-service vector.
+
+Versioning divides them in a way that only surfaces in year two. gRPC field tags are permanent, so additive changes never break a client. GraphQL is additive by design with `@deprecated`, which in practice means deprecated fields never leave and the schema accretes. REST has three competing conventions, none of them pleasant, which is why a `/v2/` tends to end up maintained forever alongside `/v1/`.
+
+Most architectures land on two, and that is the answer worth giving: REST or GraphQL at the edge where callers are unknown or browser-shaped, gRPC behind it where they are neither. Forcing one protocol across the whole system means paying its weakness in the half it does not suit.
 
 ## Alternatives
 
-1. **JSON-RPC** — REST without the resource ceremony. Niche.
-2. **SOAP** — legacy XML RPC. Avoid in new code.
-3. **WebSockets / SignalR** — for full-duplex real-time. Complementary to all three.
-4. **Custom binary protocols** (FIX, MQTT) — for specific domains (finance, IoT).
-5. **Server-Sent Events (SSE)** — one-way streaming over HTTP. Simpler than WebSocket for read-only feeds.
+1. **JSON-RPC.** REST without the resource ceremony. Niche.
+2. **SOAP.** Legacy XML RPC. Avoid in new code.
+3. **WebSockets / SignalR.** For full-duplex real-time. Complementary to all three.
+4. **Custom binary protocols** (FIX, MQTT): for specific domains (finance, IoT).
+5. **Server-Sent Events (SSE)**: one-way streaming over HTTP. Simpler than WebSocket for read-only feeds.
 
 ## Follow-up Questions
 
 - Why does HTTP caching not work for GraphQL? (Every query is a unique POST body.)
 - Your team has 30 services in 6 languages. Pick one protocol; defend it.
 - A mobile client downloads 50 KB to render a 5 KB view. Which protocol fixes this?
-- gRPC streaming vs WebSocket — when would you pick each?
+- gRPC streaming vs WebSocket: when would you pick each?
 - A public API that needs to support browsers and mobile and IoT devices. REST or GraphQL?
 
 ## Common Mistakes
 
-- **gRPC for public APIs** — browsers can't talk it directly; consumers struggle.
-- **GraphQL for internal RPC** — overkill; introduces N+1 problems by default.
-- **REST without OpenAPI** — typing drifts; consumers break in production.
-- **Picking based on hype** — GraphQL wave 2018-2020; many teams adopted it for CRUD where REST would have been fine.
-- **Mixing protocols within a service** — REST and gRPC on the same server is doable but confusing; each consumer must pick a path.
+- **gRPC for public APIs.** Browsers can't talk it directly; consumers struggle.
+- **GraphQL for internal RPC.** Overkill; introduces N+1 problems by default.
+- **REST without OpenAPI.** Typing drifts; consumers break in production.
+- **Picking based on hype.** GraphQL wave 2018-2020; many teams adopted it for CRUD where REST would have been fine.
+- **Mixing protocols within a service.** REST and gRPC on the same server is doable but confusing; each consumer must pick a path.
 - **Optimising payload size** when latency is the actual bottleneck (or vice versa).

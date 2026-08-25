@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/012-rotate-array
-title: "Rotate an array right by k in place — and explain why three reverses beat one shift"
+title: "Rotate an array right by k in place, and explain why three reverses beat one shift"
 topic: patterns-dsa-perf
 subtopic: arrays
 difficulty: mid
@@ -20,7 +20,7 @@ Rotate an `int[]` to the right by `k` positions, in place, with `O(1)` extra spa
 [1,2,3,4,5]      k=-1 →  [2,3,4,5,1]   (negative = left rotation)
 ```
 
-Most candidates write the obvious "shift one step k times" loop — `O(n*k)` time. Better candidates allocate a copy. The textbook answer uses **three reverses** and runs in `O(n)` time, `O(1)` space, in place.
+Most candidates write the obvious "shift one step k times" loop: `O(n*k)` time. Better candidates allocate a copy. The textbook answer uses **three reverses** and runs in `O(n)` time, `O(1)` space, in place.
 
 ## Clarifying Questions
 
@@ -64,7 +64,7 @@ Reverse first k=3:   [5, 6, 7, 4, 3, 2, 1]
 Reverse last n-k=4:  [5, 6, 7, 1, 2, 3, 4]
 ```
 
-Why does it work? The right-rotation moves the last `k` elements to the front, preserving their order, and the first `n-k` elements to the back, preserving their order. Reversing the whole array reverses both segments. Then the two local reverses un-reverse each segment back to its original order — but the segments are now in their target positions.
+Why does it work? The right-rotation moves the last `k` elements to the front, preserving their order, and the first `n-k` elements to the back, preserving their order. Reversing the whole array reverses both segments. Then the two local reverses un-reverse each segment back to its original order, but the segments are now in their target positions.
 
 ```text
 Original:           [A | B]      A = first n-k, B = last k
@@ -76,7 +76,7 @@ Step 3: reverse [k, n) → [B | A]   ← target
 ```
 
 **Time complexity.** Each reverse is O(length). Total work: `O(n) + O(k) + O(n-k) = O(n)`.
-**Space complexity.** `O(1)` — three swaps in place, no allocation.
+**Space complexity.** `O(1)`: three swaps in place, no allocation.
 
 **Negative k handling.** `((k % n) + n) % n` normalises any signed `k` into `[0, n)`. Why two `% n`? In C#, `-1 % 5 == -1` (not `4`), so a single `% n` leaves negatives. Adding `n` then taking `% n` again pulls it into the canonical range.
 
@@ -86,7 +86,7 @@ k = -1, n = 5:  (-1 % 5) = -1
                 (4 % 5)  = 4   → rotate right by 4 ≡ rotate left by 1 ✓
 ```
 
-**Cyclic-replacements alternative.** Another `O(n)` `O(1)` approach: swap each element directly into its final position, following the cycle. For `gcd(n, k) > 1`, multiple cycles exist — needs careful bookkeeping. The reverses are simpler and equally fast in practice.
+**Cyclic-replacements alternative.** Another `O(n)` `O(1)` approach: swap each element directly into its final position, following the cycle. For `gcd(n, k) > 1`, multiple cycles exist: needs careful bookkeeping. The reverses are simpler and equally fast in practice.
 
 ## Tradeoffs
 
@@ -98,10 +98,10 @@ k = -1, n = 5:  (-1 % 5) = -1
 
 ## Alternatives
 
-1. **`Span<T>.Reverse()`** — built-in, in place, O(n). Replaces the manual `Reverse` helper.
-2. **`Buffer.BlockCopy`** for the copy variant — bypasses element type checks. Marginally faster for large primitive arrays.
-3. **Linked list / `LinkedList<T>` rotation** — different data structure, different algorithm: cut and re-attach the tail. O(k) to walk to the cut point.
-4. **Lazy "rotated view"** — wrap the array in a struct that maps logical-index → physical-index. Zero data movement; reads pay one modulo per access. Useful for read-heavy workloads.
+1. **`Span<T>.Reverse()`**: built-in, in place, O(n). Replaces the manual `Reverse` helper.
+2. **`Buffer.BlockCopy`** for the copy variant: bypasses element type checks. Marginally faster for large primitive arrays.
+3. **Linked list / `LinkedList<T>` rotation.** Different data structure, different algorithm: cut and re-attach the tail. O(k) to walk to the cut point.
+4. **Lazy "rotated view".** Wrap the array in a struct that maps logical-index → physical-index. Zero data movement; reads pay one modulo per access. Useful for read-heavy workloads.
 
 ## Follow-up Questions
 
@@ -115,6 +115,6 @@ k = -1, n = 5:  (-1 % 5) = -1
 
 - `k % n` without the double-mod for negatives.
 - Allocating a new array when the spec says in-place.
-- Forgetting to handle `k = 0` and `k = n` — both are no-ops but a naive loop runs n iterations swapping with itself.
-- Off-by-one in the `Reverse(arr, k, n - 1)` call — using `n` instead of `n - 1` overruns.
-- Failing to early-exit on `n <= 1` — single-element arrays would still try to mod by 0 in some implementations.
+- Forgetting to handle `k = 0` and `k = n`: both are no-ops but a naive loop runs n iterations swapping with itself.
+- Off-by-one in the `Reverse(arr, k, n - 1)` call: using `n` instead of `n - 1` overruns.
+- Failing to early-exit on `n <= 1`: single-element arrays would still try to mod by 0 in some implementations.

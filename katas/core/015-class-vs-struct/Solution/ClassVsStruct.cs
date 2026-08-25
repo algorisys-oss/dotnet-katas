@@ -1,13 +1,13 @@
 namespace Solution;
 
-// Class — reference type. Allocated on the heap. Variables hold a reference.
+// Class: reference type. Allocated on the heap. Variables hold a reference.
 public class PointClass
 {
     public int X { get; set; }
     public int Y { get; set; }
 }
 
-// Struct — value type. Lives on the stack (or inline in the parent object).
+// Struct: value type. Lives on the stack (or inline in the parent object).
 // Each assignment is a COPY of the bytes.
 public struct PointStruct
 {
@@ -16,7 +16,7 @@ public struct PointStruct
     public PointStruct(int x, int y) { X = x; Y = y; }
 }
 
-// Readonly struct — copy-on-pass without defensive copies. Best for tiny value types.
+// Readonly struct: copy-on-pass without defensive copies. Best for tiny value types.
 public readonly struct ReadonlyPoint
 {
     public int X { get; }

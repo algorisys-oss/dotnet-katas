@@ -70,7 +70,7 @@ Both routes end up in the same place at runtime: `EndpointDataSource` → `Route
 
 **Controllers.** At startup, MVC walks types deriving from `ControllerBase`, reflects over action methods, builds a per-action `ControllerActionDescriptor`, and composes a `RequestDelegate` via the MVC invoker. The invoker runs filters (auth → resource → action → exception → result), binds the model via `ModelBinder`s, invokes the method, wraps the return as an `IActionResult`, writes the response.
 
-**Minimal APIs.** The delegate you pass to `MapGet("/x", handler)` is inspected at startup by `RequestDelegateFactory`. It generates a **specialised `RequestDelegate`** that binds each parameter from a source (`[FromRoute]`/`[FromQuery]`/`[FromBody]`/DI) and invokes your delegate. No reflection at runtime on the hot path — the binding code is compiled up-front using `Expression` trees. In .NET 8+ with AOT, it's source-generated.
+**Minimal APIs.** The delegate you pass to `MapGet("/x", handler)` is inspected at startup by `RequestDelegateFactory`. It generates a **specialised `RequestDelegate`** that binds each parameter from a source (`[FromRoute]`/`[FromQuery]`/`[FromBody]`/DI) and invokes your delegate. No reflection at runtime on the hot path: the binding code is compiled up-front using `Expression` trees. In .NET 8+ with AOT, it's source-generated.
 
 ```text
 Controller action request:
@@ -83,7 +83,7 @@ Minimal API request:
 
 **OpenAPI.** Minimal APIs produce accurate OpenAPI via `WithOpenApi()` and `Produces<T>()`. MVC produces it via `Microsoft.AspNetCore.OpenApi` or Swashbuckle scanning attributes. Both work; minimal is more explicit.
 
-**Model validation.** Controllers run `ModelState` validation as part of `[ApiController]`. Minimal APIs do not — you need to add a filter (`AddEndpointFilter`) or use a library like FluentValidation wired as a filter. That's usually seen as a downside; treat it as a feature for fine-grained control.
+**Model validation.** Controllers run `ModelState` validation as part of `[ApiController]`. Minimal APIs do not; you need to add a filter (`AddEndpointFilter`) or use a library like FluentValidation wired as a filter. That's usually seen as a downside; treat it as a feature for fine-grained control.
 
 **Action results vs `IResult`.** `IActionResult` knows content negotiation, status-code-only shorthand, view results, etc. `IResult` is smaller, single-format-at-a-time, statically typed via `TypedResults`. For pure JSON APIs the smaller surface is a win; for HTML / XML / multi-format APIs MVC's is still stronger.
 
@@ -93,7 +93,7 @@ Minimal API request:
 
 - **Small surface + JSON-only + high RPS → Minimal APIs.** Simpler, faster, better AOT story.
 - **Rich convention-based stack + multi-format + server-rendered pages mixed in → Controllers.** The MVC opinion pays off once the surface is wide.
-- **Testability.** Both are testable — MVC with `WebApplicationFactory<TProgram>`, minimal APIs the same. Minimal APIs are easier to test as plain functions because the handler is just a delegate with dependencies; you can call it directly in a unit test.
+- **Testability.** Both are testable: MVC with `WebApplicationFactory<TProgram>`, minimal APIs the same. Minimal APIs are easier to test as plain functions because the handler is just a delegate with dependencies; you can call it directly in a unit test.
 - **Discoverability.** Controllers cluster related actions in one file, one namespace. A 200-endpoint minimal API project needs discipline (`MapUsersApi`, `MapOrdersApi`) or it becomes spaghetti.
 
 ## Alternatives
@@ -114,6 +114,6 @@ Minimal API request:
 
 - Writing 500 endpoints in one `Program.cs`. Split into `MapGroup` extensions by feature area from day one.
 - Using `IActionResult` in minimal APIs. The return type `IResult` (and `TypedResults`) is not the same; don't reach for MVC's types.
-- Assuming minimal APIs "can't do auth". They can — `RequireAuthorization()` on a group or endpoint is the same policy mechanism.
-- Leaving `[ApiController]` off a controller "to keep it simple" — now 400s come back as HTML, model binding is less strict, and OpenAPI misses metadata. Prefer adding the attribute.
+- Assuming minimal APIs "can't do auth". They can: `RequireAuthorization()` on a group or endpoint is the same policy mechanism.
+- Leaving `[ApiController]` off a controller "to keep it simple": now 400s come back as HTML, model binding is less strict, and OpenAPI misses metadata. Prefer adding the attribute.
 - Benchmarking "Minimal API faster than MVC" with a single `MapGet("/", () => "ok")` and concluding it's universally faster. The gap narrows once real filters, validation, and logging are added.

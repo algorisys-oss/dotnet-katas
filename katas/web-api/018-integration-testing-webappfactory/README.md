@@ -1,6 +1,6 @@
 ---
 id: web-api/018-integration-testing-webappfactory
-title: "Integration testing with WebApplicationFactory — full pipeline tests, swap dependencies"
+title: "Integration testing with WebApplicationFactory: full pipeline tests, swap dependencies"
 topic: web-api
 subtopic: testing
 difficulty: mid
@@ -47,7 +47,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 }
 
-// Replace a service for tests — canonical pattern:
+// Replace a service for tests: canonical pattern:
 var morningFactory = _factory.WithWebHostBuilder(builder =>
 {
     builder.ConfigureServices(services =>
@@ -82,13 +82,13 @@ Integration test:
 
 A typical project has many unit tests for fast feedback on internal logic, plus a smaller integration suite for "did the routes wire up?".
 
-### `WebApplicationFactory<TEntry>` — what it does
+### `WebApplicationFactory<TEntry>`: what it does
 
 The factory:
 
 1. Loads the entry-point assembly (the project containing the `Program` class).
 2. Calls `Program.Main` (effectively) but with a **TestServer** instead of Kestrel.
-3. Provides an `HttpClient` that talks to the in-memory test server — no real socket, no port conflict.
+3. Provides an `HttpClient` that talks to the in-memory test server: no real socket, no port conflict.
 
 ```csharp
 var client = factory.CreateClient();
@@ -115,7 +115,7 @@ public partial class Program;   // ← makes the auto-generated class public
 
 That single line is enough. Now `Program` is `public`; `WebApplicationFactory<Program>` works.
 
-### Reusing config — separate `AppConfig`
+### Reusing config: separate `AppConfig`
 
 The kata factors `Configure(services)` and `MapEndpoints(app)` into a static `AppConfig` class:
 
@@ -157,7 +157,7 @@ Without `RemoveAll`, the DI container keeps both registrations and the resolver 
 - **External APIs**: replace `IPaymentClient` with a fake that returns canned responses.
 - **Database**: replace the real DbContext with an in-memory one OR keep the real one for integration confidence.
 
-For DB-heavy services, a SQLite in-memory database often gives the best of both worlds — real SQL semantics, fast setup, no separate infrastructure.
+For DB-heavy services, a SQLite in-memory database often gives the best of both worlds: real SQL semantics, fast setup, no separate infrastructure.
 
 ### `IClassFixture` for shared setup
 
@@ -170,7 +170,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
 
 xUnit creates one factory **per test class** and injects it into the constructor. All tests in the class share it. Saves the cost of standing up the host per test.
 
-For tests that need different DI overrides, call `factory.WithWebHostBuilder(...)` — it returns a new factory without rebuilding from scratch.
+For tests that need different DI overrides, call `factory.WithWebHostBuilder(...)`; it returns a new factory without rebuilding from scratch.
 
 ### Gotchas
 
@@ -224,23 +224,27 @@ factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
 }));
 ```
 
-The integration test exercises the full controller + middleware path but uses a fake gateway. Best of both worlds — real plumbing, deterministic external call.
+The integration test exercises the full controller + middleware path but uses a fake gateway. Best of both worlds: real plumbing, deterministic external call.
 
 ## Tradeoffs
 
-- **`WebApplicationFactory` is the modern way** — replaces the older `TestServer` boilerplate.
-- **`IClassFixture<>` for shared setup** — one host per class is the right balance.
-- **Replace dependencies via `WithWebHostBuilder`** — keeps tests deterministic.
-- **Real DB vs in-memory** — start with SQLite in-memory; upgrade to Testcontainers if SQLite-specific behaviour bites.
-- **Don't over-test at integration** — unit tests cover business logic faster.
+The trade is coverage against speed, and the two suites answer different questions. A unit test on `GreetingService` runs in microseconds and cannot tell you the route template was wrong, the JSON casing changed, or a service failed to resolve. `WebApplicationFactory` exercises routing, model binding, middleware, filters, and DI in milliseconds. Neither replaces the other: keep business-logic branches in unit tests where a failure points at one class, and keep the integration suite small and aimed at wiring.
+
+The factory costs one line of production code and hands you the real pipeline. `public partial class Program;` exists purely so the test project can name the compiler-generated entry-point type, which is a slightly odd thing to carry in production for tests' benefit and cheaper than every alternative. Transport is in-memory, so no port gets allocated and nothing is flaky about the network, while middleware and container are exactly production's.
+
+`RemoveAll<T>` before `AddSingleton<T>` is the ordering that actually matters. Registering a test double without removing the production registration leaves both in the container and resolution takes the last one, which works right up until it does not and the test quietly exercises `SystemClock`. Remove first, every time.
+
+Host construction is the cost that shows up as a slow suite. `IClassFixture<>` builds one host per test class, which is the right default. Every `WithWebHostBuilder` call builds another container, so a per-test override across a twenty-test class pays that twenty times. Cache the factory per scenario instead.
+
+Real database against in-memory is the genuinely open question. SQLite in-memory gives real SQL semantics, real constraint violations, and millisecond setup, and it diverges from SQL Server or Postgres on specifics like certain date functions and schema operations. Testcontainers gives you the actual engine for seconds per run and a Docker dependency in CI. Start on SQLite and move only the tests SQLite lies about, rather than paying container startup across the whole suite.
 
 ## Alternatives
 
-1. **Manual `TestServer` setup** — what older code does. More boilerplate.
-2. **`Mvc.Testing` `TestServer` directly** — finer control; rarely needed.
-3. **Testcontainers** — real Postgres / Redis / RabbitMQ in containers. Slower; high fidelity.
-4. **End-to-end tests** with Playwright / Selenium — for UI-heavy apps.
-5. **Contract tests** (Pact, Spec mate) — for service-to-service compatibility.
+1. **Manual `TestServer` setup.** What older code does. More boilerplate.
+2. **`Mvc.Testing` `TestServer` directly.** Finer control; rarely needed.
+3. **Testcontainers.** Real Postgres / Redis / RabbitMQ in containers. Slower; high fidelity.
+4. **End-to-end tests** with Playwright / Selenium: for UI-heavy apps.
+5. **Contract tests** (Pact, Spec mate): for service-to-service compatibility.
 
 ## Follow-up Questions
 
@@ -248,13 +252,13 @@ The integration test exercises the full controller + middleware path but uses a 
 - Why does `services.RemoveAll<T>()` come before `services.AddSingleton<T>()` in test overrides?
 - A test factory is shared across tests. How do you reset state between tests? (Per-test scope; explicit reset.)
 - Tests pass locally but fail in CI. What's the most common cause? (Path resolution; test is finding a stale appsettings.json.)
-- For a Blazor Server app, can you use `WebApplicationFactory`? (Yes — it's still ASP.NET Core under the hood.)
+- For a Blazor Server app, can you use `WebApplicationFactory`? (Yes, it's still ASP.NET Core under the hood.)
 
 ## Common Mistakes
 
-- **Forgetting `public partial class Program;`** — test can't reference Program.
-- **`OutputType=Library`** on the test SUT — `WebApplicationFactory` needs an Exe entry point.
-- **Adding without removing first** — both registrations live, last-wins is fragile.
-- **Per-test factory creation** — slow; use `IClassFixture<>`.
-- **Real external HTTP calls in integration tests** — flaky; replace with fakes.
-- **Asserting on internal state** instead of HTTP responses — couples tests to implementation.
+- **Forgetting `public partial class Program;`**: test can't reference Program.
+- **`OutputType=Library`** on the test SUT: `WebApplicationFactory` needs an Exe entry point.
+- **Adding without removing first.** Both registrations live, last-wins is fragile.
+- **Per-test factory creation.** Slow; use `IClassFixture<>`.
+- **Real external HTTP calls in integration tests.** Flaky; replace with fakes.
+- **Asserting on internal state** instead of HTTP responses: couples tests to implementation.

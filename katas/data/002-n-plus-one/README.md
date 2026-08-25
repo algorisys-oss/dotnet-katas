@@ -71,14 +71,14 @@ FROM "Users" u;
 The bug is the boundary between **LINQ-to-SQL** and **LINQ-to-Objects**.
 
 - `_db.Users.ToList()` is a terminal call on an `IQueryable<User>`. EF Core translates it to `SELECT * FROM Users` and materialises the full list into memory. That's query #1.
-- `users.Select(u => ...)` is now `IEnumerable<User>.Select` — pure LINQ-to-Objects. For each `User`, accessing `u.Orders` is what pulls the trigger:
+- `users.Select(u => ...)` is now `IEnumerable<User>.Select`: pure LINQ-to-Objects. For each `User`, accessing `u.Orders` is what pulls the trigger:
   - **Without lazy-loading proxies:** `u.Orders` is an unloaded `ICollection<Order>` (often empty or null), so `FirstOrDefault()` returns null. You get 1 query total but silently wrong results.
   - **With lazy-loading proxies:** the property getter calls back into the context to issue `SELECT * FROM Orders WHERE UserId = @p`. That happens once per user. 200 users = 200 extra queries. 201 total.
 
-EF Core's translation pipeline can combine `Users` and a per-row `Orders` subquery into a **single** SQL statement — but only if the whole expression tree is a single `IQueryable` expression. The moment you break it with `.ToList()` or any client-side iteration, each subsequent `u.Orders` is a new round-trip.
+EF Core's translation pipeline can combine `Users` and a per-row `Orders` subquery into a **single** SQL statement, but only if the whole expression tree is a single `IQueryable` expression. The moment you break it with `.ToList()` or any client-side iteration, each subsequent `u.Orders` is a new round-trip.
 
 ```text
-Broken version — expression tree severed:
+Broken version: expression tree severed:
 
    IQueryable<User>  ──► ToList() ──► List<User>  (1 SQL)
                                        │
@@ -87,14 +87,14 @@ Broken version — expression tree severed:
                                    OR
                                    u.Orders (unloaded)  ──► wrong answer
 
-Fixed version — single expression tree:
+Fixed version: single expression tree:
 
    IQueryable<User>
      .Select(u => new UserSummary(u.Name,
                                    u.Orders.OrderByDescending(...).FirstOrDefault().Total))
      .ToList()
                                    ▲
-   Everything above ToList() is a LINQ expression — EF Core walks the tree
+   Everything above ToList() is a LINQ expression: EF Core walks the tree
    and emits ONE SQL with a correlated subquery for the max order.
 ```
 
@@ -133,6 +133,6 @@ Fixed version — single expression tree:
 ## Common Mistakes
 
 - Calling `.ToList()` mid-query to "make LINQ easier" and accidentally turning the rest into client-side evaluation.
-- Fixing an N+1 with `Include` when only one scalar from the child was needed — now dragging tens of MB across the wire.
+- Fixing an N+1 with `Include` when only one scalar from the child was needed: now dragging tens of MB across the wire.
 - Assuming lazy-loading proxies solve the problem. They mask it; per-user round-trips still happen.
 - Writing the fix, verifying locally with 10 users, and not noticing that the translator fell back to client eval in production when a nullable comparator got involved. Always check the logs for `'X' could not be translated`.

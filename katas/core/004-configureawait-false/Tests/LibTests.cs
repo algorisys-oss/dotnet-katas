@@ -14,7 +14,7 @@ public class LibTests
     }
 
     // The "source" runs on the threadpool (like a real HTTP call). Its completion
-    // posts back to whoever awaits it — that's the await where ConfigureAwait(false)
+    // posts back to whoever awaits it: that's the await where ConfigureAwait(false)
     // decides whether we return to the captured sync context.
     private static Func<Task<string>> ThreadPoolSource(string result) =>
         () => Task.Run(() => result);

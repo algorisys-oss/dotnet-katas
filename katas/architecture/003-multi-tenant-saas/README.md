@@ -1,6 +1,6 @@
 ---
 id: architecture/003-multi-tenant-saas
-title: "Multi-tenant SaaS — siloed databases vs pooled (row-level), and how to pick"
+title: "Multi-tenant SaaS: siloed databases vs pooled (row-level), and how to pick"
 topic: architecture
 subtopic: multi-tenancy
 difficulty: senior
@@ -17,14 +17,14 @@ Architect-level question:
 
 Build:
 
-- A **pooled** model — one database, every row tagged with `TenantId`, every query filters.
-- A **siloed** model — connection-string-per-tenant resolver, one database per customer.
+- A **pooled** model: one database, every row tagged with `TenantId`, every query filters.
+- A **siloed** model: connection-string-per-tenant resolver, one database per customer.
 
 Demonstrate the safety pattern that prevents one tenant from seeing another's data, and explain the operational tradeoffs.
 
 ## Clarifying Questions
 
-- How many tenants — tens, thousands, hundreds of thousands?
+- How many tenants: tens, thousands, hundreds of thousands?
 - Are tenants of similar size, or do you have a few "whales" (large enterprises) and many small ones?
 - Are there compliance / regulatory requirements (GDPR data residency, SOC 2, HIPAA) that mandate isolation?
 - Can tenants be onboarded automatically, or is each onboarding a sales-led project?
@@ -33,7 +33,7 @@ Demonstrate the safety pattern that prevents one tenant from seeing another's da
 ## Solution
 
 ```csharp
-// Pooled — every row carries TenantId; every query filters by it.
+// Pooled: every row carries TenantId; every query filters by it.
 public class PooledOrderQueries
 {
     private readonly TenantContext _tenant;
@@ -49,7 +49,7 @@ public class PooledOrderQueries
     }
 }
 
-// Siloed — per-tenant connection string. One DB per tenant.
+// Siloed: per-tenant connection string. One DB per tenant.
 public class SiloedConnectionResolver
 {
     public string Resolve(string tenantId) => _tenantConnectionStrings[tenantId];
@@ -68,7 +68,7 @@ Schema-per-tenant medium             medium              medium
 Pooled (RLS)     weakest             lowest              lowest
 ```
 
-#### 1. Siloed — one database per tenant
+#### 1. Siloed: one database per tenant
 
 ```text
 [ Tenant Acme ]   →   [ Acme's DB ]
@@ -76,18 +76,18 @@ Pooled (RLS)     weakest             lowest              lowest
 [ Tenant Init ]   →   [ Init's DB ]
 ```
 
-✅ **Strongest isolation** — a bug in the app cannot leak data across tenants because the connection itself doesn't reach other tenants' data.
-✅ **Compliance-friendly** — easy to demonstrate that Tenant A's data lives only on Tenant A's database (data residency, GDPR).
-✅ **Per-tenant scaling** — bigger tenants get bigger DBs; performance is bounded by their own usage.
+✅ **Strongest isolation.** A bug in the app cannot leak data across tenants because the connection itself doesn't reach other tenants' data.
+✅ **Compliance-friendly.** Easy to demonstrate that Tenant A's data lives only on Tenant A's database (data residency, GDPR).
+✅ **Per-tenant scaling.** Bigger tenants get bigger DBs; performance is bounded by their own usage.
 ✅ **Easy backup / restore per tenant.**
 
-❌ **Operational cost scales with tenants** — 10,000 tenants = 10,000 databases to provision, monitor, patch, back up.
-❌ **Cross-tenant analytics is harder** — federated queries or ETL into a separate warehouse.
-❌ **Schema migrations are 10,000× the work** — though tools like Flyway / EF migrations + parallel deploys handle it.
+❌ **Operational cost scales with tenants.** 10,000 Tenants = 10,000 databases to provision, monitor, patch, back up.
+❌ **Cross-tenant analytics is harder.** Federated queries or ETL into a separate warehouse.
+❌ **Schema migrations are 10,000× the work.** Though tools like Flyway / EF migrations + parallel deploys handle it.
 
 Who uses it: enterprise SaaS where each tenant is a paying ₹100k/month customer with regulatory requirements. Salesforce-style.
 
-#### 2. Schema-per-tenant — one schema, shared database server
+#### 2. Schema-per-tenant: one schema, shared database server
 
 ```text
 [ DB Server ]
@@ -102,18 +102,18 @@ Who uses it: enterprise SaaS where each tenant is a paying ₹100k/month custome
          └── Customers
 ```
 
-A middle ground — one DB instance, schema namespacing per tenant. Postgres `SET search_path` or SQL Server schema names route queries.
+A middle ground: one DB instance, schema namespacing per tenant. Postgres `SET search_path` or SQL Server schema names route queries.
 
-✅ **Better isolation than pooled** — schema-level GRANTs prevent cross-tenant access.
-✅ **Cheaper than siloed** — one DB instance, lower fixed costs.
-✅ **Per-tenant migrations possible** — though usually you deploy them in lockstep.
+✅ **Better isolation than pooled.** Schema-level GRANTs prevent cross-tenant access.
+✅ **Cheaper than siloed.** One DB instance, lower fixed costs.
+✅ **Per-tenant migrations possible.** Though usually you deploy them in lockstep.
 
-❌ **Schema explosion** — 10k tenants means 10k schemas; PostgreSQL handles it but tools strain.
-❌ **Connection pool partitioning** — each tenant ideally gets its own pool, otherwise schema switching cost dominates.
+❌ **Schema explosion.** 10K tenants means 10k schemas; PostgreSQL handles it but tools strain.
+❌ **Connection pool partitioning.** Each tenant ideally gets its own pool, otherwise schema switching cost dominates.
 
 Who uses it: mid-tier SaaS (think Atlassian Cloud); rare in green-field new projects.
 
-#### 3. Pooled — shared schema, row-level isolation
+#### 3. Pooled: shared schema, row-level isolation
 
 ```text
 [ DB Server ]
@@ -125,14 +125,14 @@ Who uses it: mid-tier SaaS (think Atlassian Cloud); rare in green-field new proj
 
 One table per entity; every row carries `tenant_id`. Every query filters by it.
 
-✅ **Cheapest** — onboarding a new tenant is one INSERT, not provisioning a database.
-✅ **Cross-tenant operations are trivial** — analytics, batch jobs, reporting queries see all tenants natively.
+✅ **Cheapest.** Onboarding a new tenant is one INSERT, not provisioning a database.
+✅ **Cross-tenant operations are trivial.** Analytics, batch jobs, reporting queries see all tenants natively.
 ✅ **Single migration applies to all tenants instantly.**
-✅ **Best for many small tenants** — 100k freemium users at ₹0/month is unaffordable in siloed mode.
+✅ **Best for many small tenants.** 100K freemium users at ₹0/month is unaffordable in siloed mode.
 
-❌ **Weakest isolation** — one missing `WHERE tenant_id = ?` and you've leaked. A single buggy query can compromise all tenants at once.
+❌ **Weakest isolation.** One missing `WHERE tenant_id = ?` and you've leaked. A single buggy query can compromise all tenants at once.
 ❌ **Compliance is harder to demonstrate.**
-❌ **The "noisy neighbour"** — one tenant's heavy query can slow every other tenant.
+❌ **The "noisy neighbour".** One tenant's heavy query can slow every other tenant.
 
 Who uses it: most B2C and SMB-focused SaaS. Slack, GitHub Free, Dropbox.
 
@@ -150,7 +150,7 @@ public Task<List<Order>> GetByTenantAsync(string tenantId, CancellationToken ct)
 
 The repository method's signature forces the caller to provide a tenant id. Catch in code review.
 
-#### Tenant context object — the kata's pattern
+#### Tenant context object: the kata's pattern
 
 ```csharp
 public class PooledOrderQueries
@@ -163,7 +163,7 @@ public class PooledOrderQueries
 }
 ```
 
-The query class can't be constructed without a `TenantContext`. Service-locator-style "let me peek at all data" is impossible — the API doesn't exist.
+The query class can't be constructed without a `TenantContext`. Service-locator-style "let me peek at all data" is impossible: the API doesn't exist.
 
 #### EF Core global query filters
 
@@ -183,7 +183,7 @@ CREATE POLICY tenant_isolation ON orders
     USING (tenant_id = current_setting('app.tenant_id'));
 ```
 
-The DB itself enforces — even raw SQL through a backdoor connection respects the policy. Safest. Requires every connection to set `app.tenant_id` on session start.
+The DB itself enforces: even raw SQL through a backdoor connection respects the policy. Safest. Requires every connection to set `app.tenant_id` on session start.
 
 This is **defence in depth**: app-level filtering + EF query filters + DB-level RLS. Three layers; one bug doesn't breach.
 
@@ -197,7 +197,7 @@ order.TenantId = _tenant.TenantId;   // never trust caller-supplied value
 
 Without this, a malicious caller could set `TenantId = "victim"` in their JSON payload and write into someone else's account.
 
-### Tenant customization — the "fork the codebase?" trap
+### Tenant customization: the "fork the codebase?" trap
 
 Customers ask for custom fields, custom workflows, custom branding. The wrong answer: a Git branch per tenant.
 
@@ -229,7 +229,7 @@ Tenant defines a schema (in their UI); your code reads and validates against the
 
 #### Plugin / extension architecture
 
-Larger SaaS exposes hooks where tenants register custom logic — webhooks, scripted workflows (Salesforce Apex), embedded JavaScript (Stripe Tax functions). Each is isolated; tenant code can't break other tenants.
+Larger SaaS exposes hooks where tenants register custom logic: webhooks, scripted workflows (Salesforce Apex), embedded JavaScript (Stripe Tax functions). Each is isolated; tenant code can't break other tenants.
 
 The line you don't cross: **never modify core code per tenant**. The day you do, your testing matrix multiplies by tenant count and your build pipeline collapses.
 
@@ -237,11 +237,11 @@ The line you don't cross: **never modify core code per tenant**. The day you do,
 
 Whatever the model, you need:
 
-- **Tenant resolution per request** — JWT claim, subdomain, header. Set early in the pipeline.
-- **Audit logging with tenant id** — every write captures who and which tenant.
-- **Per-tenant rate limiting** — one tenant's outage shouldn't affect others.
-- **Per-tenant resource quotas** — storage, API calls, seats. Enforced before the work starts.
-- **Tenant-aware monitoring** — dashboards split by tenant; per-tenant SLOs.
+- **Tenant resolution per request.** JWT claim, subdomain, header. Set early in the pipeline.
+- **Audit logging with tenant id.** Every write captures who and which tenant.
+- **Per-tenant rate limiting.** One tenant's outage shouldn't affect others.
+- **Per-tenant resource quotas.** Storage, API calls, seats. Enforced before the work starts.
+- **Tenant-aware monitoring.** Dashboards split by tenant; per-tenant SLOs.
 
 ### A pragmatic real-world choice
 
@@ -257,19 +257,23 @@ The point is to **start pooled** and **migrate specific tenants out** when their
 
 ## Tradeoffs
 
-- **Pooled**: cheap, fast onboarding, easy ops; weakest isolation. Default for SMB SaaS.
-- **Siloed**: strongest isolation, compliance-friendly; expensive at scale. Right for enterprise SaaS.
-- **Hybrid**: pooled for the long tail, siloed for top tier. Common in mature SaaS.
-- **RLS layered with app-level filtering**: defence in depth.
-- **Force-overwrite TenantId on writes**: never trust caller input.
+Isolation and cost per tenant move in opposite directions, and tenant count decides which one you optimise. Siloed puts each customer behind their own connection, so an application bug cannot leak across tenants because the connection itself cannot reach the other data. That is worth paying for across 50 enterprise accounts and impossible across 100,000 freemium ones, where onboarding would mean provisioning a database instead of running one INSERT.
+
+The pooled model concentrates its entire cost in one failure mode. Every isolation guarantee rests on `WHERE tenant_id = ?` being present in every query, forever, in code nobody has read for two years. Miss it once and you have breached every tenant at the same time, not one. That asymmetry is why the answer is layered rather than disciplined: the tenant context object makes an unscoped query unrepresentable, EF query filters catch the LINQ you forgot, and database RLS catches the raw SQL that went around both. Three layers, because one layer has one bug.
+
+Stamping `TenantId` on write is a separate concern from filtering on read, and the easier one to forget. A caller who puts `"tenantId": "victim"` in a JSON payload is not making a mistake, and none of the read-side filters do anything about it. The write path has to discard what arrived and set the value from the authenticated request context.
+
+Noisy neighbours are the operational tax nobody prices in advance. Pooled tenants share a query planner, a buffer cache, and a connection pool, so one customer's unindexed report degrades everyone else. Siloed makes that tenant's problem theirs alone. Per-tenant rate limits and quotas are how pooled systems approximate the isolation they gave up, and approximation is the right word.
+
+The hybrid is where mature SaaS lands, and it is a pricing decision as much as an architectural one. Pooled for the long tail, siloed for tenants whose size or compliance requirements justify the operational cost, with premium isolation sold as a feature rather than absorbed as overhead. Start pooled, because migrating one tenant out later is a bounded piece of work while consolidating 10,000 databases into one is not.
 
 ## Alternatives
 
-1. **Containerised tenants** (one deployment per tenant) — extreme isolation; high cost. Right when each tenant's customizations are deep enough that they're effectively different products.
-2. **Schema-per-tenant** — middle ground; rare in green-field projects.
-3. **Hash-partitioned DB sharding** — one DB cluster, sharded by tenant hash. Scales pooled to billions of rows.
-4. **Read replicas per tenant** — distributed read load while keeping one write primary.
-5. **Edge isolation** (Cloudflare Workers, Lambda@Edge) — per-tenant routing at the network layer.
+1. **Containerised tenants** (one deployment per tenant): extreme isolation; high cost. Right when each tenant's customizations are deep enough that they're effectively different products.
+2. **Schema-per-tenant.** Middle ground; rare in green-field projects.
+3. **Hash-partitioned DB sharding.** One DB cluster, sharded by tenant hash. Scales pooled to billions of rows.
+4. **Read replicas per tenant.** Distributed read load while keeping one write primary.
+5. **Edge isolation** (Cloudflare Workers, Lambda@Edge): per-tenant routing at the network layer.
 
 ## Follow-up Questions
 
@@ -281,9 +285,9 @@ The point is to **start pooled** and **migrate specific tenants out** when their
 
 ## Common Mistakes
 
-- Forgetting `WHERE tenant_id = ?` once — full data breach.
-- Trusting caller-supplied `TenantId` in writes — same.
-- Promising siloed isolation but secretly running pooled — compliance audit fails.
-- Branching the codebase per tenant — operational hell within a year.
-- "Soft delete" without tenant scoping — the row is still discoverable cross-tenant.
-- Cross-tenant analytics that bypasses the tenant filter for performance — the bypass becomes the leak.
+- Forgetting `WHERE tenant_id = ?` once: full data breach.
+- Trusting caller-supplied `TenantId` in writes: same.
+- Promising siloed isolation but secretly running pooled: compliance audit fails.
+- Branching the codebase per tenant: operational hell within a year.
+- "Soft delete" without tenant scoping: the row is still discoverable cross-tenant.
+- Cross-tenant analytics that bypasses the tenant filter for performance: the bypass becomes the leak.

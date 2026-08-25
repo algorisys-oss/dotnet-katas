@@ -7,7 +7,7 @@ public sealed record Product(int Id, string Name, decimal Price);
 
 // A fake source that counts how many items were pulled via the IEnumerable path.
 // When the caller uses IQueryable, the expression tree is composed and passed to the
-// provider (EnumerableQuery here) which evaluates server-side (in-memory) — the counter
+// provider (EnumerableQuery here) which evaluates server-side (in-memory): the counter
 // stays at 0 for items that would be excluded by the translated predicate.
 public sealed class CountingProducts : IQueryable<Product>
 {
@@ -40,13 +40,13 @@ public static class Repo
 {
     public static List<Product> GetCheap_A_Enumerable(CountingProducts src, decimal max)
     {
-        IEnumerable<Product> q = src;   // widened — Where/Take resolve to Enumerable
+        IEnumerable<Product> q = src;   // widened: Where/Take resolve to Enumerable
         return q.Where(p => p.Price <= max).Take(10).ToList();
     }
 
     public static List<Product> GetCheap_B_Queryable(CountingProducts src, decimal max)
     {
-        IQueryable<Product> q = src;    // stays IQueryable — Where/Take resolve to Queryable
+        IQueryable<Product> q = src;    // stays IQueryable: Where/Take resolve to Queryable
         return q.Where(p => p.Price <= max).Take(10).ToList();
     }
 }

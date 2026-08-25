@@ -46,7 +46,7 @@ public sealed class SingleThreadSyncContext : SynchronizationContext, IDisposabl
             finally { done.Set(); }
         }, null);
         if (!done.Wait(timeoutMs))
-            throw new TimeoutException("Task did not complete — sync-context deadlock suspected.");
+            throw new TimeoutException("Task did not complete: sync-context deadlock suspected.");
         if (err is not null) throw err;
     }
 

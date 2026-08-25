@@ -12,7 +12,7 @@ public sealed class Customer
 
 public static class Accessors
 {
-    // Reflection — slow, allocating, late-bound. ~hundreds of ns per call.
+    // Reflection: slow, allocating, late-bound. ~hundreds of ns per call.
     public static object? GetByReflection(object target, string propertyName)
     {
         var prop = target.GetType().GetProperty(propertyName,
@@ -21,7 +21,7 @@ public static class Accessors
         return prop.GetValue(target);
     }
 
-    // Expression tree compiled to a delegate — comparable to direct call after compile.
+    // Expression tree compiled to a delegate: comparable to direct call after compile.
     public static Func<T, object?> CompileGetter<T>(string propertyName)
     {
         var instance = Expression.Parameter(typeof(T), "x");
@@ -30,7 +30,7 @@ public static class Accessors
         return Expression.Lambda<Func<T, object?>>(box, instance).Compile();
     }
 
-    // Cached delegate — typical real-world usage. Compile once, call many.
+    // Cached delegate: typical real-world usage. Compile once, call many.
     public static class GetterCache<T>
     {
         private static readonly Dictionary<string, Func<T, object?>> _cache = new();
@@ -53,6 +53,6 @@ public static class Accessors
     public static object? GetCached<T>(T target, string propertyName) =>
         GetterCache<T>.Get(propertyName)(target!);
 
-    // Strongly-typed compile-time access — what we generate dynamically should match.
+    // Strongly-typed compile-time access: what we generate dynamically should match.
     public static int GetIdDirect(Customer c) => c.Id;
 }

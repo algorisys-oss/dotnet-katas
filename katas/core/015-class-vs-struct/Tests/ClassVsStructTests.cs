@@ -60,7 +60,7 @@ public class ClassVsStructTests
     public void Readonly_struct_fields_cannot_be_modified()
     {
         var p = new ReadonlyPoint(1, 2);
-        // p.X = 5;  // would not compile — fields are init-only.
+        // p.X = 5;  // would not compile: fields are init-only.
         Assert.Equal(1, p.X);
         Assert.Equal(2, p.Y);
     }

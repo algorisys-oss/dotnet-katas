@@ -94,24 +94,24 @@ The deadlock needs three ingredients: a single-threaded sync context, a blocking
                                        → DEADLOCK
 ```
 
-When you `await` something and don't disable context capture, the generated state machine calls `GetAwaiter().AwaitUnsafeOnCompleted(ref awaiter, ref sm)`. The default awaiter stores `SynchronizationContext.Current` (or `TaskScheduler.Current` if there isn't one) and, on completion, does `ctx.Post(MoveNext)` — which enqueues the continuation onto the UI message loop.
+When you `await` something and don't disable context capture, the generated state machine calls `GetAwaiter().AwaitUnsafeOnCompleted(ref awaiter, ref sm)`. The default awaiter stores `SynchronizationContext.Current` (or `TaskScheduler.Current` if there isn't one) and, on completion, does `ctx.Post(MoveNext)`, which enqueues the continuation onto the UI message loop.
 
 `.Result` on the UI thread blocks the UI message loop. The loop never runs again, so the posted continuation never fires, the task never completes, and `.Result` never unblocks. Classic reentrancy deadlock.
 
 `ConfigureAwait(false)` returns a different awaiter whose `OnCompleted` posts to `ThreadPool.UnsafeQueueUserWorkItem` instead of the captured context. The continuation runs on a thread-pool thread, the task completes, `.Result` returns. No UI-thread message loop required.
 
-**ASP.NET Core has no `SynchronizationContext`.** Its request pipeline runs on the thread pool. So `await` captures `null`, and resumes on any available thread-pool thread by default. There's nothing to deadlock on. That's why `ConfigureAwait(false)` is a no-op there — but not wrong to add.
+**ASP.NET Core has no `SynchronizationContext`.** Its request pipeline runs on the thread pool. So `await` captures `null`, and resumes on any available thread-pool thread by default. There's nothing to deadlock on. That's why `ConfigureAwait(false)` is a no-op there, but not wrong to add.
 
 **Library vs application rule.** Library code does not know what context its callers run in. Always `ConfigureAwait(false)` in libraries. Application code that knows it's on a UI thread *and* needs to write to UI from within an async method should *not* configure away, because it wants to resume on the UI thread.
 
-**Is it all-or-nothing?** Only the first `await` after the last context capture matters — once you go off-context, subsequent awaits don't recapture unless you explicitly post. But you should add it *everywhere* in the library, because someone refactoring might rearrange awaits and lose the first-one-wins guarantee. Mechanical consistency > clever minimalism.
+**Is it all-or-nothing?** Only the first `await` after the last context capture matters: once you go off-context, subsequent awaits don't recapture unless you explicitly post. But you should add it *everywhere* in the library, because someone refactoring might rearrange awaits and lose the first-one-wins guarantee. Mechanical consistency > clever minimalism.
 
 ## Tradeoffs
 
-- **Cost of `ConfigureAwait(false)`** is negligible — you allocate a `ConfiguredTaskAwaitable` struct that's consumed immediately. No measurable perf impact.
+- **Cost of `ConfigureAwait(false)`** is negligible; you allocate a `ConfiguredTaskAwaitable` struct that's consumed immediately. No measurable perf impact.
 - **Readability tax.** Every `await foo().ConfigureAwait(false)` is noisier. Some teams use a Roslyn analyzer (CA2007) to enforce it; others prefer the `Task<T>.CAF()` alias helper. Neither is standard.
 - **App code with UI access**. Opting out of context resume in app code means you must `Dispatcher.InvokeAsync(...)` or `BeginInvoke(...)` to touch UI state after the await. More code, more chances to get it wrong. Leave the library opted out, the app opted in.
-- **Global "no sync context" switch** (.NET 6's `Task.ConfigureAwait` defaulting, not standard) — don't. Explicit is better.
+- **Global "no sync context" switch** (.NET 6's `Task.ConfigureAwait` defaulting, not standard): don't. Explicit is better.
 
 ## Alternatives
 
@@ -126,12 +126,12 @@ When you `await` something and don't disable context capture, the generated stat
 - If the library ships `Task<string> GetAsync(...)` (no `async` keyword, returns a composed `Task`), is `ConfigureAwait(false)` still relevant? Why/why not?
 - `await using` a disposable: where does `ConfigureAwait(false)` go?
 - Show a case where `ConfigureAwait(false)` in the library is *not* enough because the caller itself introduces another capture.
-- `.GetAwaiter().GetResult()` vs `.Result` — is the difference observable for a faulted task? For a cancelled task?
+- `.GetAwaiter().GetResult()` vs `.Result`: is the difference observable for a faulted task? For a cancelled task?
 
 ## Common Mistakes
 
-- "ConfigureAwait(false) makes async faster." No — it only changes where the continuation resumes.
+- "ConfigureAwait(false) makes async faster." No, it only changes where the continuation resumes.
 - Adding `ConfigureAwait(false)` *only* to the outermost await. If an inner await recaptures and the caller blocks, still deadlocks.
 - Using `.Result` inside a library "for convenience" because "the task is already done". It rarely is; when it isn't, you've created a hazard.
 - Assuming `Task.Run(() => doStuff())` from a UI thread rescues a blocked wait. It doesn't if the inner code itself posts back to the UI thread.
-- Believing ASP.NET Core's lack of sync context means `ConfigureAwait(false)` is wrong there. It's a no-op but harmless — libraries should still include it for cross-platform use.
+- Believing ASP.NET Core's lack of sync context means `ConfigureAwait(false)` is wrong there. It's a no-op but harmless: libraries should still include it for cross-platform use.

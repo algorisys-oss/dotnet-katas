@@ -1,6 +1,6 @@
 ---
 id: architecture/004-event-sourcing
-title: "Event Sourcing — store the events, not the state"
+title: "Event Sourcing: store the events, not the state"
 topic: architecture
 subtopic: event-sourcing
 difficulty: senior
@@ -113,7 +113,7 @@ var balance = events.Where(e => e.OccurredAt < new DateTime(2026, 4, 16))
                     .Aggregate(0m, (b, e) => e is MoneyDeposited d ? b + d.Amount : ...);
 ```
 
-**New views without backfill.** A new feature wants "average monthly deposit". You don't need to re-derive from current state — just write a new projection that consumes the same event stream. The events were always there.
+**New views without backfill.** A new feature wants "average monthly deposit". You don't need to re-derive from current state, just write a new projection that consumes the same event stream. The events were always there.
 
 **Bug fixes via replay.** Found a bug in the deposit handler? Fix the code, replay the events, get correct state without data migrations.
 
@@ -127,7 +127,7 @@ var balance = events.Where(e => e.OccurredAt < new DateTime(2026, 4, 16))
 
 - **Tolerant reader**: handlers handle missing fields gracefully (default-value patterns).
 - **Up-cast on read**: read old events, transform to new shape in memory, never persist the change.
-- **Copy-and-transform stream**: rare, expensive — duplicate the entire event store with transformed events.
+- **Copy-and-transform stream**: rare, expensive; duplicate the entire event store with transformed events.
 
 You'll think about each new event for "what happens in 5 years when this changes?".
 
@@ -140,18 +140,18 @@ You'll think about each new event for "what happens in 5 years when this changes
 
 ### When ES is the right call
 
-✅ **Audit requirements** — banking, payroll, medical records, legal documents.
-✅ **Multi-step business processes** — order flows, claims processing, trading.
-✅ **Time-aware queries** — "show me the state on date X" is a normal feature.
-✅ **You're already doing CQRS heavily** — ES + CQRS pair naturally.
-✅ **The domain has rich, evolving events** — "OrderPlaced", "OrderShipped", "OrderRefunded" matter independently.
+✅ **Audit requirements.** Banking, payroll, medical records, legal documents.
+✅ **Multi-step business processes.** Order flows, claims processing, trading.
+✅ **Time-aware queries.** "Show me the state on date X" is a normal feature.
+✅ **You're already doing CQRS heavily.** ES + CQRS pair naturally.
+✅ **The domain has rich, evolving events.** "OrderPlaced", "OrderShipped", "OrderRefunded" matter independently.
 
 ### When ES is wrong
 
-❌ **CRUD-shaped domain** — "Customer profile management" doesn't need 50 events when current state is what matters.
-❌ **Greenfield + small team** — the operational cost is high; new teams should ship CRUD first and migrate later if needed.
-❌ **Domain experts can't think in events** — if no one in the business says "the order was placed, then paid, then shipped", you'll be inventing events.
-❌ **You don't actually need the audit history** — just add `created_at`, `updated_at`, soft-delete and call it done.
+❌ **CRUD-shaped domain.** "Customer profile management" doesn't need 50 events when current state is what matters.
+❌ **Greenfield + small team.** The operational cost is high; new teams should ship CRUD first and migrate later if needed.
+❌ **Domain experts can't think in events.** If no one in the business says "the order was placed, then paid, then shipped", you'll be inventing events.
+❌ **You don't actually need the audit history.** Just add `created_at`, `updated_at`, soft-delete and call it done.
 
 ### The aggregate's role in ES
 
@@ -173,7 +173,7 @@ events ─→ BankAccount → command runs → new events → events store
               the aggregate doesn't persist, only events do
 ```
 
-### Snapshots — keeping replay fast
+### Snapshots: keeping replay fast
 
 After 10,000 events, replaying to load an aggregate is slow. Snapshot policy:
 
@@ -192,9 +192,9 @@ var aggregate = BankAccount.FromSnapshot(snapshot).ApplyEvents(events);
 
 Snapshots are an optimisation, not the source of truth. The events are.
 
-### Projections — read models built from events
+### Projections: read models built from events
 
-For read queries, don't replay events — maintain a projection:
+For read queries, don't replay events: maintain a projection:
 
 ```csharp
 public class BalanceProjection : IEventHandler<MoneyDeposited>, IEventHandler<MoneyWithdrawn>
@@ -212,10 +212,10 @@ This is where ES + CQRS meet. The write side is event-sourced; the read side is 
 
 **.NET ES libraries:**
 
-- **EventStoreDB** — purpose-built event store with subscriptions, projections, ACL.
-- **Marten** (Postgres-backed) — mature ES + document DB hybrid; popular in C# ES community.
-- **Equinox** (F#) — functional ES; Backend-for-Frontend with multiple backing stores.
-- **Wolverine** — messaging + saga + outbox; can pair with any event store.
+- **EventStoreDB.** Purpose-built event store with subscriptions, projections, ACL.
+- **Marten** (Postgres-backed): mature ES + document DB hybrid; popular in C# ES community.
+- **Equinox** (F#): functional ES; Backend-for-Frontend with multiple backing stores.
+- **Wolverine.** Messaging + saga + outbox; can pair with any event store.
 
 For learning, hand-rolling on Postgres or SQL Server (events table + projections) is fine and teaches the concepts.
 
@@ -237,11 +237,11 @@ The decision is rarely reversible cheaply. Choose with eyes open.
 
 ## Alternatives
 
-1. **CRUD with audit columns** (`created_at`, `updated_at`, `deleted_at`, history table) — covers 80 % of audit needs without ES.
-2. **Temporal tables (SQL Server)** / system-versioned tables — DB-level row history. No event modeling.
-3. **CDC (Change Data Capture)** — derive an event stream from DB changes. Reverse-direction ES.
-4. **Append-only log + materialised views** — same shape as ES at lower abstraction (Kafka + projections).
-5. **Domain events without sourcing** — emit events for downstream effects, but the source of truth is still CRUD state.
+1. **CRUD with audit columns** (`created_at`, `updated_at`, `deleted_at`, history table): covers 80 % of audit needs without ES.
+2. **Temporal tables (SQL Server)** / system-versioned tables: DB-level row history. No event modeling.
+3. **CDC (Change Data Capture)**: derive an event stream from DB changes. Reverse-direction ES.
+4. **Append-only log + materialised views.** Same shape as ES at lower abstraction (Kafka + projections).
+5. **Domain events without sourcing.** Emit events for downstream effects, but the source of truth is still CRUD state.
 
 ## Follow-up Questions
 
@@ -253,9 +253,9 @@ The decision is rarely reversible cheaply. Choose with eyes open.
 
 ## Common Mistakes
 
-- **Reading current state from the event store directly** — replay every time is slow. Use projections.
-- **Mutable events** — events must be immutable; "fixing" a wrong event creates audit nightmares. Append a corrective event instead.
-- **No versioning strategy** — events from year 1 don't deserialize correctly when class shape evolves.
-- **Calling them "events" but they're CRUD** — "CustomerUpdated" with all 50 fields is a CRUD update, not an event. Use intent-named events ("EmailChanged", "AddressUpdated").
-- **Snapshots as the source of truth** — they're an optimisation; events are the truth.
-- **No projection for queries** — every API call replays events; latency explodes with history depth.
+- **Reading current state from the event store directly.** Replay every time is slow. Use projections.
+- **Mutable events.** Events must be immutable; "fixing" a wrong event creates audit nightmares. Append a corrective event instead.
+- **No versioning strategy.** Events from year 1 don't deserialize correctly when class shape evolves.
+- **Calling them "events" but they're CRUD.** "CustomerUpdated" with all 50 fields is a CRUD update, not an event. Use intent-named events ("EmailChanged", "AddressUpdated").
+- **Snapshots as the source of truth.** They're an optimisation; events are the truth.
+- **No projection for queries.** Every API call replays events; latency explodes with history depth.

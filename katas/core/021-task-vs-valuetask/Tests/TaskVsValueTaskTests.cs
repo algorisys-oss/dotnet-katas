@@ -47,7 +47,7 @@ public class TaskVsValueTaskTests
         // First await is fine.
         Assert.Equal(42, await vt);
 
-        // Awaiting the SAME ValueTask twice is undefined — even when the result
+        // Awaiting the SAME ValueTask twice is undefined: even when the result
         // came from a synchronous path, treat the value as one-shot.
         // Pattern: convert to Task with .AsTask() first if you need multiple awaits.
         var asTask = f.GetWithValueTaskAsync().AsTask();

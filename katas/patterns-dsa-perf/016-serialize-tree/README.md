@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/016-serialize-tree
-title: "Serialize and deserialize a binary tree — and explain why null sentinels are mandatory"
+title: "Serialize and deserialize a binary tree, and explain why null sentinels are mandatory"
 topic: patterns-dsa-perf
 subtopic: trees
 difficulty: senior
@@ -23,7 +23,7 @@ Requirements:
 - `Deserialize(Serialize(t))` reconstructs `t` exactly.
 - Works for empty trees, single nodes, deeply skewed trees, and balanced trees.
 - Handles negative values and `int.MinValue` / `int.MaxValue`.
-- Self-delimiting — no length prefix, no external schema.
+- Self-delimiting: no length prefix, no external schema.
 
 A common wrong approach: serialise the in-order traversal (`"3,2,1,5,4"` for some tree). Explain why that's not sufficient. Then build a representation that *is*.
 
@@ -135,7 +135,7 @@ Reconstruction trace for "1,2,4,#,#,#,3,#,5,#,#":
   return node(1)
 ```
 
-**The unambiguous-ness comes from null sentinels.** Without them, in pre-order alone, you can't tell where each subtree ends — `1, 2, 4, 3, 5` could be many trees.
+**The unambiguous-ness comes from null sentinels.** Without them, in pre-order alone, you can't tell where each subtree ends: `1, 2, 4, 3, 5` could be many trees.
 
 **Equivalent: level-order with nulls.** LeetCode's `[1,2,3,#,#,4,5]` format uses BFS with null sentinels. Same information density, slightly easier to read for humans, slightly more bookkeeping in code (queue instead of recursion).
 
@@ -147,17 +147,17 @@ Reconstruction trace for "1,2,4,#,#,#,3,#,5,#,#":
 
 ## Tradeoffs
 
-- **Pre-order + null sentinels** — simplest, smallest, recursion-friendly. Use this unless you have a specific reason not to.
-- **Level-order + null sentinels** — easier to debug visually; matches LeetCode notation. Slightly more code (queue + level tracking).
-- **Two traversals (pre-order + in-order, or post + in)** — works for trees with *unique values* and no nulls. The null-sentinel version doesn't have those constraints.
-- **Binary format (lengths + values)** — smallest on disk, fastest to parse, but unreadable. Right for high-volume serialisation pipelines.
+- **Pre-order + null sentinels.** Simplest, smallest, recursion-friendly. Use this unless you have a specific reason not to.
+- **Level-order + null sentinels.** Easier to debug visually; matches LeetCode notation. Slightly more code (queue + level tracking).
+- **Two traversals (pre-order + in-order, or post + in)**: works for trees with *unique values* and no nulls. The null-sentinel version doesn't have those constraints.
+- **Binary format (lengths + values)**: smallest on disk, fastest to parse, but unreadable. Right for high-volume serialisation pipelines.
 
 ## Alternatives
 
-1. **JSON tree representation** — `{"v": 1, "l": {...}, "r": {...}}` or array form. Trades size for tooling; often the right choice when the consumer is JavaScript/Python/Java.
-2. **Protocol Buffers / MessagePack** — binary, schema-aware, fast. Right for cross-service communication.
-3. **`System.Text.Json` source generators** — for typed tree models, generate serialisers at build time. AOT-safe.
-4. **Path-based encoding** (`L`, `R`, `LL`, `LR`, ...) — encode each value's path from root. Self-delimiting; useful for sparse trees.
+1. **JSON tree representation.** `{"v": 1, "l": {...}, "r": {...}}` or array form. Trades size for tooling; often the right choice when the consumer is JavaScript/Python/Java.
+2. **Protocol Buffers / MessagePack.** Binary, schema-aware, fast. Right for cross-service communication.
+3. **`System.Text.Json` source generators.** For typed tree models, generate serialisers at build time. AOT-safe.
+4. **Path-based encoding** (`L`, `R`, `LL`, `LR`, ...): encode each value's path from root. Self-delimiting; useful for sparse trees.
 
 ## Follow-up Questions
 
@@ -169,8 +169,8 @@ Reconstruction trace for "1,2,4,#,#,#,3,#,5,#,#":
 
 ## Common Mistakes
 
-- Forgetting null sentinels — multiple trees collapse to one string.
+- Forgetting null sentinels: multiple trees collapse to one string.
 - Using a single delimiter that can appear in values (e.g., comma in CSV-of-strings).
-- Not handling empty input on the deserialise side — null vs empty-string ambiguity.
-- Recursive deserialiser without `ref int idx` — passing strings around and re-parsing each time. O(n²).
+- Not handling empty input on the deserialise side: null vs empty-string ambiguity.
+- Recursive deserialiser without `ref int idx`: passing strings around and re-parsing each time. O(n²).
 - Assuming the input is well-formed. Production code validates and throws on truncated input.

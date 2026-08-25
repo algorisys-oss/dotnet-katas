@@ -2,7 +2,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Solution;
 
-// IHostedService — runs alongside the host. StartAsync fires on app start,
+// IHostedService: runs alongside the host. StartAsync fires on app start,
 // StopAsync on graceful shutdown.
 public class HeartbeatService : IHostedService
 {
@@ -22,7 +22,7 @@ public class HeartbeatService : IHostedService
     }
 }
 
-// BackgroundService — convenience base for long-running work loops.
+// BackgroundService: convenience base for long-running work loops.
 // Override ExecuteAsync; the framework wires Start/Stop and a stoppingToken.
 public class CounterBackgroundService : BackgroundService
 {
@@ -41,7 +41,7 @@ public class CounterBackgroundService : BackgroundService
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Expected — graceful shutdown signal.
+            // Expected: graceful shutdown signal.
         }
         finally
         {
@@ -50,7 +50,7 @@ public class CounterBackgroundService : BackgroundService
     }
 }
 
-// Channel-driven worker — the pattern for "queue work from request handlers,
+// Channel-driven worker: the pattern for "queue work from request handlers,
 // process in the background".
 public class TaskQueue
 {

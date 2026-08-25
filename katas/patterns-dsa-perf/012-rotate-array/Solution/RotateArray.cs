@@ -35,7 +35,7 @@ public static class RotateArray
         return result;
     }
 
-    // Naive — rotate one step at a time. O(n*k) time. Useful as test oracle.
+    // Naive: rotate one step at a time. O(n*k) time. Useful as test oracle.
     public static int[] RotateOneAtATime(int[] arr, int k)
     {
         int n = arr.Length;

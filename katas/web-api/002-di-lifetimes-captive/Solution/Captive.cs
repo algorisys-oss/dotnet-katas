@@ -39,7 +39,7 @@ public static class Composition
         var services = new ServiceCollection();
         services.AddScoped<IScopedWork, ScopedWork>();
         services.AddSingleton<ISingletonConsumer, SingletonConsumer>();
-        // Validation OFF — lets us observe the captive dependency at runtime.
+        // Validation OFF: lets us observe the captive dependency at runtime.
         return services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = false,

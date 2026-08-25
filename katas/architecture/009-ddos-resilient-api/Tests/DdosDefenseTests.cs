@@ -86,14 +86,14 @@ public class DdosDefenseTests
         var gate = new DdosGate(rps: 1, burst: 3);
         var t0 = DateTimeOffset.UtcNow;
 
-        // First 3 in burst — accepted.
+        // First 3 in burst: accepted.
         for (int i = 0; i < 3; i++)
         {
             var decision = gate.Check("c1", t0);
             Assert.True(decision.Accepted);
         }
 
-        // 4th — rate limited; first strike registered.
+        // 4th: rate limited; first strike registered.
         var rejected = gate.Check("c1", t0);
         Assert.False(rejected.Accepted);
         Assert.Equal("rate-limited", rejected.Reason);

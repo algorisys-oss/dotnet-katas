@@ -1,6 +1,6 @@
 ---
 id: core/021-task-vs-valuetask
-title: "When does ValueTask<T> beat Task<T> — and what are its sharp edges?"
+title: "When does ValueTask<T> beat Task<T>, and what are its sharp edges?"
 topic: core
 subtopic: async
 difficulty: mid
@@ -17,8 +17,8 @@ Common Junior/Mid interview question:
 
 Build a `CachedFetcher` with two methods:
 
-- `Task<int> GetWithTaskAsync()` — the obvious code, allocates a `Task` even on cache hits.
-- `ValueTask<int> GetWithValueTaskAsync()` — returns synchronously without allocation when the result is cached.
+- `Task<int> GetWithTaskAsync()`: the obvious code, allocates a `Task` even on cache hits.
+- `ValueTask<int> GetWithValueTaskAsync()`: returns synchronously without allocation when the result is cached.
 
 Then explain the **two rules** you must not violate when using `ValueTask`.
 
@@ -38,7 +38,7 @@ public class CachedFetcher
 
     public ValueTask<int> GetWithValueTaskAsync()
     {
-        if (_cached is { } v) return new ValueTask<int>(v);   // sync — zero alloc
+        if (_cached is { } v) return new ValueTask<int>(v);   // sync: zero alloc
         return SlowPathAsync();
     }
 
@@ -113,12 +113,12 @@ If you need multiple awaits, convert to `Task` first:
 ```csharp
 var task = service.GetAsync().AsTask();
 int a = await task;
-int b = await task;       // safe — Task allows it
+int b = await task;       // safe: Task allows it
 ```
 
 #### Rule 2: don't use it after `WhenAll` / `WhenAny`
 
-`Task.WhenAll(t1, t2)` accepts `Task[]`. `ValueTask` doesn't have a direct equivalent. Convert each `ValueTask` to `Task` first via `AsTask()` — and remember that conversion costs an allocation.
+`Task.WhenAll(t1, t2)` accepts `Task[]`. `ValueTask` doesn't have a direct equivalent. Convert each `ValueTask` to `Task` first via `AsTask()`, and remember that conversion costs an allocation.
 
 If most calls return synchronously, the savings outweigh occasional `AsTask()` conversions. If most go async, just use `Task<T>` and skip the complexity.
 
@@ -140,9 +140,9 @@ The default for application code remains `Task<T>`. Use `ValueTask<T>` deliberat
 
 ### Real BCL examples
 
-- **`Stream.ReadAsync`** returns `ValueTask<int>` — many reads complete synchronously from the buffer.
-- **`Pipe.WriteAsync`** returns `ValueTask` — backpressure-free writes are synchronous.
-- **`HttpClient.GetAsync`** returns `Task<HttpResponseMessage>` — the network call always awaits.
+- **`Stream.ReadAsync`** returns `ValueTask<int>`: many reads complete synchronously from the buffer.
+- **`Pipe.WriteAsync`** returns `ValueTask`: backpressure-free writes are synchronous.
+- **`HttpClient.GetAsync`** returns `Task<HttpResponseMessage>`: the network call always awaits.
 
 The BCL's choice tracks the "is the sync path common?" question.
 
@@ -165,7 +165,7 @@ public ValueTask<int> GetWithValueTaskAsync()
 private async ValueTask<int> SlowPathAsync() { /* await ... */ }
 ```
 
-The public method is non-async — no state machine, no allocation. The private method allocates only when called.
+The public method is non-async: no state machine, no allocation. The private method allocates only when called.
 
 ### Behaviour test
 
@@ -181,31 +181,31 @@ Assert.Equal(42, vt.Result);
 
 ## Tradeoffs
 
-- **Allocation savings are real but small** in absolute terms — ~50 bytes per skipped Task. Multiply by your req/sec.
+- **Allocation savings are real but small** in absolute terms: ~50 bytes per skipped Task. Multiply by your req/sec.
 - **The "no-double-await" constraint is easy to forget**, especially in code that gets refactored.
 - **Profiling first**: if your bottleneck isn't allocation, ValueTask is premature optimisation.
-- **Public APIs should stick with Task** — too risky to expose ValueTask's constraints to unknown callers.
+- **Public APIs should stick with Task.** Too risky to expose ValueTask's constraints to unknown callers.
 - **Inside libraries (Pipelines, JSON readers, parsers)**, ValueTask is appropriate.
 
 ## Alternatives
 
-1. **`Task.FromResult(value)`** — when you can't change the return type but want to avoid the state machine. Allocates a Task; faster than going through `async`.
-2. **Cached `Task<bool>` / `Task<true>` etc.** — for boolean/well-known returns. The runtime has built-in caches.
+1. **`Task.FromResult(value)`**: when you can't change the return type but want to avoid the state machine. Allocates a Task; faster than going through `async`.
+2. **Cached `Task<bool>` / `Task<true>` etc.** For boolean/well-known returns. The runtime has built-in caches.
 3. **`IAsyncEnumerable<T>`** for streaming results. Different problem; uses ValueTask internally.
-4. **Synchronous API** — if it's cached and fast, return `int` directly. Async is only worth it when the work is truly async-bound.
+4. **Synchronous API.** If it's cached and fast, return `int` directly. Async is only worth it when the work is truly async-bound.
 
 ## Follow-up Questions
 
 - What does the IL for `async Task<int> { return 1; }` actually emit?
 - Why does `Task.FromResult` allocate but `ValueTask`'s sync path doesn't?
 - Why does `IValueTaskSource<T>` exist? When would you implement it?
-- Convert `IAsyncEnumerable<T>`'s `MoveNextAsync()` from ValueTask to Task — what's the runtime cost?
+- Convert `IAsyncEnumerable<T>`'s `MoveNextAsync()` from ValueTask to Task: what's the runtime cost?
 - Does `await default(ValueTask<int>)` work? What does it return? (0; it's the synchronous-completed-with-default case.)
 
 ## Common Mistakes
 
-- Storing a `ValueTask` in a field and awaiting it across multiple methods — undefined behaviour after the first await.
+- Storing a `ValueTask` in a field and awaiting it across multiple methods: undefined behaviour after the first await.
 - Using `ValueTask` in a public API without documenting the no-double-await rule.
-- Calling `.AsTask()` and `.Result` on the same `ValueTask` — only one may consume it.
-- Replacing all `Task` with `ValueTask` "for performance" without measuring — usually a wash, sometimes worse (struct copies).
-- Returning `new ValueTask<int>()` (default) when you meant `new ValueTask<int>(value)` — silent zero result.
+- Calling `.AsTask()` and `.Result` on the same `ValueTask`, only one may consume it.
+- Replacing all `Task` with `ValueTask` "for performance" without measuring, usually a wash, sometimes worse (struct copies).
+- Returning `new ValueTask<int>()` (default) when you meant `new ValueTask<int>(value)`: silent zero result.

@@ -1,6 +1,6 @@
 namespace Solution;
 
-// Tenant context — typically resolved per request from a header, subdomain, or JWT claim.
+// Tenant context: typically resolved per request from a header, subdomain, or JWT claim.
 public sealed record TenantContext(string TenantId);
 
 public class Order
@@ -11,7 +11,7 @@ public class Order
     public decimal Total { get; set; }
 }
 
-// Pooled (shared schema, row-level isolation) — every query MUST filter by tenant.
+// Pooled (shared schema, row-level isolation): every query MUST filter by tenant.
 // This is the model that fails dangerously if you forget the filter.
 public class PooledOrderQueries
 {
@@ -32,7 +32,7 @@ public class PooledOrderQueries
 
     public async Task<int> SaveAsync(Order order, CancellationToken ct)
     {
-        order.TenantId = _tenant.TenantId;     // forced override — never trust caller input
+        order.TenantId = _tenant.TenantId;     // forced override: never trust caller input
         return await _repo.AddAsync(order, ct);
     }
 }
@@ -63,11 +63,11 @@ public class InMemoryOrderRepository : IOrderRepository
         return Task.FromResult(order.Id);
     }
 
-    // Cross-tenant peek for tests — would NEVER exist in real code.
+    // Cross-tenant peek for tests: would NEVER exist in real code.
     public IReadOnlyList<Order> AllAcrossAllTenants() => _orders.AsReadOnly();
 }
 
-// Siloed model — each tenant has their own database. Connection string lookup
+// Siloed model: each tenant has their own database. Connection string lookup
 // happens per request based on tenant id.
 public class SiloedConnectionResolver
 {

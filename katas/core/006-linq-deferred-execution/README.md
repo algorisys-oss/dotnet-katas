@@ -22,7 +22,7 @@ Console.WriteLine(query.Count());  // 1
 list.Add(4);
 list.Add(6);
 
-Console.WriteLine(query.Count());  // 3 — surprised?
+Console.WriteLine(query.Count());  // 3: surprised?
 ```
 
 And later, this:
@@ -62,7 +62,7 @@ Rule of thumb: **assume every `IEnumerable<T>` re-runs from the beginning each t
 
 ## Walkthrough
 
-`Where(...)` does not run the predicate on anything. It returns a `WhereEnumerableIterator<T>` that *captures* the source reference and the predicate. That iterator only does work when something calls `GetEnumerator()` on it — which `Count()`, `foreach`, and `ToList()` all do.
+`Where(...)` does not run the predicate on anything. It returns a `WhereEnumerableIterator<T>` that *captures* the source reference and the predicate. That iterator only does work when something calls `GetEnumerator()` on it, which `Count()`, `foreach`, and `ToList()` all do.
 
 ```text
 list.Where(p)
@@ -93,7 +93,7 @@ var n = lines.Count();        // opens file, reads to EOF, closes
 var first = lines.First();    // opens file AGAIN, reads one line, closes
 ```
 
-So `lines.Count() + lines.Count()` is not "double-counted" — it's "double-read", with two full file scans. The fix is `var snapshot = lines.ToList();` once at the boundary, then operate on `snapshot`.
+So `lines.Count() + lines.Count()` is not "double-counted": it's "double-read", with two full file scans. The fix is `var snapshot = lines.ToList();` once at the boundary, then operate on `snapshot`.
 
 The closure case is a separate trap that interacts with deferred execution badly:
 
@@ -103,10 +103,10 @@ var thunks = new List<Func<int>>();
 for (int i = 0; i < 3; i++)
     thunks.Add(() => i);   // ← captures the SAME i
 
-thunks.Select(f => f()).ToList();  // [3, 3, 3] — all closures share one variable
+thunks.Select(f => f()).ToList();  // [3, 3, 3]: all closures share one variable
 ```
 
-Since C# 5, `foreach` declares a fresh loop variable per iteration, so closures inside `foreach` capture distinct values. `for` does not — so a `for`-loop combined with `Where`/`Select` capturing the index produces "all closures point at the final value".
+Since C# 5, `foreach` declares a fresh loop variable per iteration, so closures inside `foreach` capture distinct values. `for` does not, so a `for`-loop combined with `Where`/`Select` capturing the index produces "all closures point at the final value".
 
 ```csharp
 // Fix: take a copy
@@ -119,10 +119,10 @@ for (int i = 0; i < 3; i++)
 
 ## Tradeoffs
 
-- **Deferred execution is the default in LINQ-to-Objects** because it composes — a chain of `Where().Select().Where()` is one pass, not three passes with three intermediate lists. The cost is the surprise above when the source isn't stable.
+- **Deferred execution is the default in LINQ-to-Objects** because it composes: a chain of `Where().Select().Where()` is one pass, not three passes with three intermediate lists. The cost is the surprise above when the source isn't stable.
 - **`.ToList()` is the cheap fix** but doubles memory if the source is already in memory, and forces a full evaluation even when the consumer only needs the first item.
 - **`.ToArray()` vs `.ToList()`**: `ToArray` has a trim-step (allocates exact-size, copies); `ToList` keeps a `T[]` buffer that may be 25-100% larger than needed. Use `ToArray` when the result is fixed-size and read-only; `ToList` when the consumer may add/remove.
-- **`IQueryable<T>`** changes the rules entirely: the predicate is built into an expression tree, translated to SQL on enumeration. The same "every enumeration re-runs from the source" rule applies, but "the source" is the database round-trip — so re-enumerating an `IQueryable` runs the query again.
+- **`IQueryable<T>`** changes the rules entirely: the predicate is built into an expression tree, translated to SQL on enumeration. The same "every enumeration re-runs from the source" rule applies, but "the source" is the database round-trip, so re-enumerating an `IQueryable` runs the query again.
 
 ## Alternatives
 
@@ -134,15 +134,15 @@ for (int i = 0; i < 3; i++)
 ## Follow-up Questions
 
 - How would the database-backed `IQueryable<T>` version of the same code behave? How many SQL round-trips does `query.Count() + query.Count()` make?
-- Why does `var list = source.Where(p).ToList()` allocate two lists — the `WhereListIterator` and the result list — rather than one?
+- Why does `var list = source.Where(p).ToList()` allocate two lists, the `WhereListIterator` and the result list, rather than one?
 - When does `Where(...).Where(...)` collapse into a single iteration? Look at `WhereListIterator<T>.Where`.
 - What's the difference between `IEnumerator<T>` and `IEnumerable<T>` and which one of those is "single-use"?
 - What does `await foreach` actually compile to, and how does `IAsyncEnumerable<T>` differ from `Task<IEnumerable<T>>`?
 
 ## Common Mistakes
 
-- Calling `.Count()` then `.Any()` then `.First()` on the same `IEnumerable<T>` and assuming it's one pass — three full enumerations.
+- Calling `.Count()` then `.Any()` then `.First()` on the same `IEnumerable<T>` and assuming it's one pass: three full enumerations.
 - Returning `IEnumerable<T>` from a method that internally builds a list, then assuming the caller can enumerate cheaply forever. The caller may treat it as a stream and pay an unbounded cost.
 - Using `for (int i = 0; ...)` and `Select(_ => i)` together. Captures one variable, all closures return the final value.
-- `Logger.LogInformation(items.Count())` inside a hot path — silently materialises the entire stream just to log a count.
+- `Logger.LogInformation(items.Count())` inside a hot path: silently materialises the entire stream just to log a count.
 - Disposing the source while a deferred query is alive. Calling `GetEnumerator()` later re-enters the iterator method, hits `using var x = ...` on a disposed object, and throws.

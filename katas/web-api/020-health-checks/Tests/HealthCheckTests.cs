@@ -47,7 +47,7 @@ public class HealthCheckTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task Readiness_returns_200_Degraded_when_only_downstream_is_slow()
     {
-        // Degraded is NOT unhealthy — the service is still up, just impaired.
+        // Degraded is NOT unhealthy: the service is still up, just impaired.
         // The endpoint returns 200 with body "Degraded" by default.
         var custom = _factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
         {

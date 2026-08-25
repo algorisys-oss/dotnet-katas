@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/003-producer-consumer-channels
-title: "Replace BlockingCollection + TaskCompletionSource with System.Threading.Channels — how and why?"
+title: "Replace BlockingCollection + TaskCompletionSource with System.Threading.Channels: how and why?"
 topic: patterns-dsa-perf
 subtopic: concurrency
 difficulty: senior
@@ -93,8 +93,8 @@ public sealed class Pipeline : IAsyncDisposable
 
 `System.Threading.Channels` is the async replacement:
 
-- `Channel.CreateUnbounded<T>()` — infinite capacity, never blocks producers, can OOM.
-- `Channel.CreateBounded<T>(BoundedChannelOptions)` — fixed capacity, producers backpressure when full.
+- `Channel.CreateUnbounded<T>()`: infinite capacity, never blocks producers, can OOM.
+- `Channel.CreateBounded<T>(BoundedChannelOptions)`: fixed capacity, producers backpressure when full.
 
 The reader exposes `IAsyncEnumerable<T>` via `ReadAllAsync(ct)`. The writer exposes `WriteAsync` (async, awaits when full) and `TryWrite` (non-blocking, returns `false` when full).
 
@@ -109,13 +109,13 @@ The reader exposes `IAsyncEnumerable<T>` via `ReadAllAsync(ct)`. The writer expo
     - writer.Complete() signals EOS
 ```
 
-**Backpressure.** In bounded mode with `FullMode = Wait`, producers that outpace the consumer `WriteAsync` returns a pending `ValueTask` until space opens. No thread is held; the producer can await. Dropping modes (`DropNewest`, `DropOldest`, `DropWrite`) replace Wait with loss semantics — useful for telemetry where staleness trumps completeness.
+**Backpressure.** In bounded mode with `FullMode = Wait`, producers that outpace the consumer `WriteAsync` returns a pending `ValueTask` until space opens. No thread is held; the producer can await. Dropping modes (`DropNewest`, `DropOldest`, `DropWrite`) replace Wait with loss semantics: useful for telemetry where staleness trumps completeness.
 
 **Cancellation.** Both `WriteAsync` and `ReadAllAsync` accept `CancellationToken`. Cancelling the reader token drops the iteration with `OperationCanceledException`; cancelling the writer token aborts a pending write. In the solution, we pass `_cts.Token` to the consumer; dispose cancels and the consumer unwinds.
 
 **Graceful shutdown.** Call `Writer.Complete()` to signal no more items. `ReadAllAsync` yields the remaining items then completes naturally. Use `Writer.TryComplete(ex)` to abort with an exception that surfaces on the reader side.
 
-**Single vs multi reader/writer.** `SingleReader = true` and `SingleWriter = true` let the implementation skip internal synchronisation on the fast path. Set them when you know you have exactly one reader or writer thread — measurable throughput win.
+**Single vs multi reader/writer.** `SingleReader = true` and `SingleWriter = true` let the implementation skip internal synchronisation on the fast path. Set them when you know you have exactly one reader or writer thread: measurable throughput win.
 
 **`Channel<T>` vs `ConcurrentQueue<T>` + `SemaphoreSlim`.**
 
@@ -130,16 +130,16 @@ The reader exposes `IAsyncEnumerable<T>` via `ReadAllAsync(ct)`. The writer expo
 ## Tradeoffs
 
 - **Bounded by default.** Unbounded looks simpler but invites OOM under producer bursts. Pick a capacity that matches your consumer's steady-state drain rate with some slack.
-- **`SingleReader / SingleWriter` hints** are free correctness-safe perf wins — set them when true.
+- **`SingleReader / SingleWriter` hints** are free correctness-safe perf wins: set them when true.
 - **Full-mode choice matters.** `Wait` for backpressure; `DropOldest` for metrics / telemetry where newest wins; `DropWrite` for "best effort, never block".
 - **`Channel<T>` doesn't do priority.** For prioritised workloads, build two channels (hi / lo) and a supervisor that reads hi preferentially, or use a real priority queue.
 
 ## Alternatives
 
-1. **`ConcurrentQueue<T>` + `AsyncSemaphore`** — DIY backpressure. Works; rebuilds half of `Channel<T>`.
-2. **TPL Dataflow (`BufferBlock<T>`, `ActionBlock<T>`)** — richer composition (link blocks, parallelism per block, broadcast). Heavier API surface. Good for pipelines with multiple stages.
-3. **`IAsyncEnumerable<T>` directly** — cancellation-aware streaming without a channel, if the producer can yield directly. Loses the many-producers story; no buffering.
-4. **Actor frameworks (Orleans, Proto.Actor)** — if you find yourself building many channels between logical entities, actors model them better.
+1. **`ConcurrentQueue<T>` + `AsyncSemaphore`**: DIY backpressure. Works; rebuilds half of `Channel<T>`.
+2. **TPL Dataflow (`BufferBlock<T>`, `ActionBlock<T>`)**: richer composition (link blocks, parallelism per block, broadcast). Heavier API surface. Good for pipelines with multiple stages.
+3. **`IAsyncEnumerable<T>` directly.** Cancellation-aware streaming without a channel, if the producer can yield directly. Loses the many-producers story; no buffering.
+4. **Actor frameworks (Orleans, Proto.Actor)**: if you find yourself building many channels between logical entities, actors model them better.
 
 ## Follow-up Questions
 
@@ -152,7 +152,7 @@ The reader exposes `IAsyncEnumerable<T>` via `ReadAllAsync(ct)`. The writer expo
 ## Common Mistakes
 
 - `CreateUnbounded<T>()` + no backpressure + a producer that's 10× faster than the consumer → OOM in minutes.
-- Forgetting to call `Writer.Complete()` on shutdown — consumer never exits its `await foreach`.
-- `SingleReader = false` when you actually have one reader — paying sync cost for no reason.
-- Mixing `BlockingCollection<T>` and `Channel<T>` on the same worker by "gradual migration" — you get the worst of both.
-- Catching `OperationCanceledException` and swallowing it on the consumer — you've masked the shutdown signal and the worker loops forever.
+- Forgetting to call `Writer.Complete()` on shutdown: consumer never exits its `await foreach`.
+- `SingleReader = false` when you actually have one reader: paying sync cost for no reason.
+- Mixing `BlockingCollection<T>` and `Channel<T>` on the same worker by "gradual migration"; you get the worst of both.
+- Catching `OperationCanceledException` and swallowing it on the consumer: you've masked the shutdown signal and the worker loops forever.

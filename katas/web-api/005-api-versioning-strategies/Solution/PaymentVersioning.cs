@@ -36,7 +36,7 @@ public static class ApiVersionResolver
         IReadOnlyDictionary<string, string> headers,
         out ApiSource source)
     {
-        // URL segment — first wins, most authoritative in public APIs
+        // URL segment: first wins, most authoritative in public APIs
         if (path.StartsWith("/v", StringComparison.Ordinal))
         {
             var end = path.IndexOf('/', 2);

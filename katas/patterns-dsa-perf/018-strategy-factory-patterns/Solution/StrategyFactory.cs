@@ -60,7 +60,7 @@ public class PushNotificationService : INotificationService
 
 public enum NotificationKind { Email, Sms, Push }
 
-// Simple factory — switch on input, return concrete instance.
+// Simple factory: switch on input, return concrete instance.
 public static class NotificationFactory
 {
     public static INotificationService Create(NotificationKind kind) => kind switch
@@ -72,7 +72,7 @@ public static class NotificationFactory
     };
 }
 
-// DI-friendly factory — returns a registered instance from a dictionary.
+// DI-friendly factory: returns a registered instance from a dictionary.
 // In real apps, the dictionary is built from `IServiceProvider` keyed lookups.
 public class RegistryNotificationFactory
 {

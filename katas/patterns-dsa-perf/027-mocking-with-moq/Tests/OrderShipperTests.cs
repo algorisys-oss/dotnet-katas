@@ -66,7 +66,7 @@ public class OrderShipperTests
         var result = await sut.ShipOrderAsync(1, default);
 
         Assert.False(result.Success);
-        // Shipping was NEVER called — guard worked.
+        // Shipping was NEVER called: guard worked.
         shipping.Verify(s => s.ShipAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -118,17 +118,17 @@ public class OrderShipperTests
     [Fact]
     public async Task Discount_calculation_demonstrates_AAA_pattern()
     {
-        // Sample test for "calculate 10% discount" — pure unit test, no mocks needed
+        // Sample test for "calculate 10% discount": pure unit test, no mocks needed
         // because the function has no collaborators. Shows the AAA structure clearly.
         var calculator = new DiscountCalculator();
 
-        // Arrange — set up inputs
+        // Arrange: set up inputs
         var orderTotal = 1000m;
 
-        // Act — invoke the SUT
+        // Act: invoke the SUT
         var discounted = calculator.Apply(orderTotal, percent: 10);
 
-        // Assert — verify the result
+        // Assert: verify the result
         Assert.Equal(900m, discounted);
     }
 }

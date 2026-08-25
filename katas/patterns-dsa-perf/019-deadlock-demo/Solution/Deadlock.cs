@@ -46,7 +46,7 @@ public static class Deadlock
         return completed;
     }
 
-    // FIXED: Always lock in a deterministic order — by some stable key (here, account name).
+    // FIXED: Always lock in a deterministic order: by some stable key (here, account name).
     // No matter which thread starts first, both grab the same lock first → no deadlock.
     public static void TransferOrdered(BankAccount from, BankAccount to, decimal amount)
     {
@@ -62,7 +62,7 @@ public static class Deadlock
         }
     }
 
-    // ALTERNATIVE FIX: Monitor.TryEnter with a timeout — back off and retry instead of waiting forever.
+    // ALTERNATIVE FIX: Monitor.TryEnter with a timeout: back off and retry instead of waiting forever.
     public static bool TransferTryLock(BankAccount from, BankAccount to, decimal amount, int attemptMs)
     {
         for (int attempt = 0; attempt < 10; attempt++)

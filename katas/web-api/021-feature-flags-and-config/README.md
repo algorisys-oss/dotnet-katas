@@ -1,6 +1,6 @@
 ---
 id: web-api/021-feature-flags-and-config
-title: "Feature flags + IConfiguration — toggle behaviour without deploying"
+title: "Feature flags + IConfiguration: toggle behaviour without deploying"
 topic: web-api
 subtopic: configuration
 difficulty: mid
@@ -65,7 +65,7 @@ With flags:
 
 The flag becomes the release mechanism, separate from deployment. **Deploys are routine; releases are gradual.**
 
-### `Microsoft.FeatureManagement` — the standard package
+### `Microsoft.FeatureManagement`: the standard package
 
 ```csharp
 services.AddFeatureManagement();      // reads "FeatureManagement" section
@@ -85,9 +85,9 @@ public class CheckoutController(IFeatureManager features)
 }
 ```
 
-Config is hot-reloadable from `IConfiguration`. Flip a flag in `appsettings.json` (or Azure App Config) and the next call sees the new value — no restart.
+Config is hot-reloadable from `IConfiguration`. Flip a flag in `appsettings.json` (or Azure App Config) and the next call sees the new value: no restart.
 
-### Filters — beyond simple on/off
+### Filters: beyond simple on/off
 
 The package supports filter-based flags:
 
@@ -122,10 +122,10 @@ ASP.NET Core's config layers (last-wins):
 
 For production, the typical setup:
 
-- `appsettings.json` — defaults.
-- Environment variables — connection strings, instance-specific.
-- Azure App Configuration — feature flags, runtime config.
-- Azure Key Vault — secrets only.
+- `appsettings.json`: defaults.
+- Environment variables: connection strings, instance-specific.
+- Azure App Configuration: feature flags, runtime config.
+- Azure Key Vault: secrets only.
 
 ```csharp
 builder.Configuration
@@ -161,7 +161,7 @@ services.Configure<PricingOptions>(config.GetSection("Pricing"));
 
 Use `IOptions<T>` for boot-time config, `IOptionsMonitor<T>` when you want to react to runtime changes.
 
-### Secrets — never in appsettings.json
+### Secrets: never in appsettings.json
 
 Secrets (DB passwords, API keys, JWT signing keys) belong in:
 
@@ -169,7 +169,7 @@ Secrets (DB passwords, API keys, JWT signing keys) belong in:
 - **User Secrets** for local dev.
 - **Environment variables** for some CI / container scenarios.
 
-The `IConfiguration` system layers all of these — secrets read by the same `config["KeyName"]` call.
+The `IConfiguration` system layers all of these: secrets read by the same `config["KeyName"]` call.
 
 ```csharp
 builder.Configuration.AddAzureKeyVault(new Uri("https://vault.example/"), new DefaultAzureCredential());
@@ -177,9 +177,9 @@ builder.Configuration.AddAzureKeyVault(new Uri("https://vault.example/"), new De
 
 After this, `config["DatabasePassword"]` resolves from Key Vault. The app code doesn't know or care where the value came from.
 
-**Never** commit secrets in `appsettings.json` — even encrypted. The pattern is "config layered with secrets at the top".
+**Never** commit secrets in `appsettings.json`: even encrypted. The pattern is "config layered with secrets at the top".
 
-### Rolling a flag — production playbook
+### Rolling a flag: production playbook
 
 1. **Deploy the new code disabled.** Old code path is still default.
 2. **Smoke-test in production with internal users.** Set targeting to your team.
@@ -188,7 +188,7 @@ After this, `config["DatabasePassword"]` resolves from Key Vault. The app code d
 5. **100 %.** Flag effectively becomes "always on".
 6. **Remove the flag** after a few weeks of stability. The old code path goes too.
 
-Step 6 is the discipline most teams skip — flags accumulate, technical debt compounds. Audit and remove old flags every quarter.
+Step 6 is the discipline most teams skip: flags accumulate, technical debt compounds. Audit and remove old flags every quarter.
 
 ### Per-environment overrides
 
@@ -206,7 +206,7 @@ factory.WithWebHostBuilder(b => b.ConfigureHostConfiguration(c =>
 
 The kata's tests use this to flip flags without modifying any real config files.
 
-### Centralised configuration — Azure App Configuration
+### Centralised configuration: Azure App Configuration
 
 For multi-instance services, putting flags in `appsettings.json` means each instance is configured at deploy time. A central store (Azure App Configuration) lets you:
 
@@ -216,7 +216,7 @@ For multi-instance services, putting flags in `appsettings.json` means each inst
 
 The package `Microsoft.Azure.AppConfiguration.AspNetCore` integrates this with `IConfiguration`.
 
-### Feature flags vs config — the difference
+### Feature flags vs config: the difference
 
 - **Feature flags**: short-lived, binary, intended for rollout. Lives in `FeatureManagement` section.
 - **Config**: long-lived, structured, defines how the app runs. Lives elsewhere (`Pricing`, `Auth`, etc.).
@@ -225,32 +225,36 @@ Don't mix. Don't put DB connection strings under `FeatureManagement`. Don't put 
 
 ## Tradeoffs
 
-- **Feature flags decouple deploy from release** — biggest single ops win.
-- **Per-user targeting** for consistent rollout (same user always sees same flag).
-- **Centralised store** beats per-instance config files at scale.
-- **Secrets stay in Key Vault**; layered through `IConfiguration` so app code sees them like any other config.
-- **Remove flags** after rollout completes — they're temporary by design.
+The single real win is decoupling deploy from release, and the rest follows from it. Shipping code disabled means the deploy gets verified in production before anyone is exposed, the rollout is a config change rather than a build, and rollback is flipping a boolean rather than redeploying an older artifact. What you pay is that both code paths are live at once, so both have to work and both need tests.
+
+The debt lands on the last step. Every flag is an untaken branch someone will have to reason about later, and flags accumulate faster than anyone removes them because removal is never urgent. A flag is temporary by design, so budget its removal as part of the rollout rather than as a chore, and audit whatever is left every quarter.
+
+`PercentageFilter` and `TargetingFilter` are not interchangeable, and the difference bites in production. `PercentageFilter` rolls the dice per evaluation, so one user can get the new checkout on this request and the old one on the next, which is a support ticket rather than an experiment. `TargetingFilter` keyed on user id returns the same answer for the same user every time. Percentage is for stateless paths where flapping is harmless.
+
+Where flags live decides how fast you can react. `appsettings.json` is free and pins each instance at deploy time, so flipping a flag means redeploying the fleet. Azure App Configuration propagates in seconds and records who changed what, which is exactly what you want mid-incident. It is also a dependency in your startup path and an availability question of its own, so the trade is reaction time against one more thing that can be down.
+
+Secrets share the plumbing and are a different concern; conflating them is the mistake. Key Vault layers into `IConfiguration` so `config["DatabasePassword"]` resolves without the app knowing where the value came from, which is the whole point. Keep short-lived rollout flags under `FeatureManagement` and long-lived operational settings like `Pricing` somewhere else. A connection string belongs in neither.
 
 ## Alternatives
 
-1. **LaunchDarkly / Statsig / Unleash** — managed feature-flag SaaS with rich targeting.
-2. **OpenFeature** — vendor-neutral abstraction.
-3. **Custom DB-backed flags** — for small projects; lacks observability.
-4. **Compile-time flags** (`#if`) — for true compile-out features; not for runtime toggles.
+1. **LaunchDarkly / Statsig / Unleash.** Managed feature-flag SaaS with rich targeting.
+2. **OpenFeature.** Vendor-neutral abstraction.
+3. **Custom DB-backed flags.** For small projects; lacks observability.
+4. **Compile-time flags** (`#if`): for true compile-out features; not for runtime toggles.
 
 ## Follow-up Questions
 
-- A flag is at 10 %. A new instance starts. Does it serve to 10 % from the first request? (Yes — the percentage applies per call, not per instance.)
+- A flag is at 10 %. A new instance starts. Does it serve to 10 % from the first request? (Yes, the percentage applies per call, not per instance.)
 - A flag is targeted by user id. Tests need to "be a specific user". How? (`TargetingContext` set in middleware.)
 - Why is putting secrets in `appsettings.Production.json` worse than in environment variables? (Easier to commit by accident; harder to audit access.)
-- After a flag is rolled to 100 %, should you delete the old code immediately? (No — keep for 1-2 deploy cycles as rollback. Then delete.)
+- After a flag is rolled to 100 %, should you delete the old code immediately? (No, keep for 1-2 deploy cycles as rollback. Then delete.)
 - Two flags interact (A on AND B off → strange behaviour). How do you detect? (Test the combinations; flag matrix audit.)
 
 ## Common Mistakes
 
-- **Hardcoded flag literals scattered across code** — extract to a `FeatureFlags` constants class.
-- **Permanent flags** — flag count grows, no one knows what's stale.
-- **Secrets in `appsettings.json`** — committed, leaked, compromised.
-- **Per-instance config** — flag flip requires a deploy.
-- **No targeting key** for percentage rollouts — same user sees flipping behaviour on every request.
-- **Skipping the cleanup step** — old code path lingers; testing burden grows.
+- **Hardcoded flag literals scattered across code.** Extract to a `FeatureFlags` constants class.
+- **Permanent flags.** Flag count grows, no one knows what's stale.
+- **Secrets in `appsettings.json`**: committed, leaked, compromised.
+- **Per-instance config.** Flag flip requires a deploy.
+- **No targeting key** for percentage rollouts: same user sees flipping behaviour on every request.
+- **Skipping the cleanup step.** Old code path lingers; testing burden grows.

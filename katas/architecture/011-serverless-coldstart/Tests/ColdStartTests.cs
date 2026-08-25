@@ -59,7 +59,7 @@ public class ColdStartTests
     {
         StatelessFunction.ResetForTests();
 
-        // 10 invocations across the same process — only one cold start.
+        // 10 invocations across the same process: only one cold start.
         for (int i = 0; i < 10; i++) StatelessFunction.EnsureInitialised();
 
         Assert.Equal(1, StatelessFunction.ColdStartCount);

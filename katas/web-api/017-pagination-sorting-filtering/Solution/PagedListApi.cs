@@ -25,7 +25,7 @@ public class CustomerStore
 
 public static class CustomerQueries
 {
-    // Offset-based pagination — natural for "page 3 of N" UIs. Cap PageSize.
+    // Offset-based pagination: natural for "page 3 of N" UIs. Cap PageSize.
     public static PagedResult<Customer> ListOffset(
         CustomerStore store,
         int page,
@@ -43,7 +43,7 @@ public static class CustomerQueries
         if (!string.IsNullOrWhiteSpace(nameContains))
             query = query.Where(c => c.Name.Contains(nameContains, StringComparison.OrdinalIgnoreCase));
 
-        // Stable ordering — always include Id as a tie-breaker.
+        // Stable ordering: always include Id as a tie-breaker.
         query = sort.ToLowerInvariant() switch
         {
             "name" => descending ? query.OrderByDescending(c => c.Name).ThenBy(c => c.Id)
@@ -65,7 +65,7 @@ public static class CustomerQueries
             TotalPages: (int)Math.Ceiling(total / (double)pageSize));
     }
 
-    // Cursor-based — better for large or fast-changing datasets. Skip avoids the
+    // Cursor-based: better for large or fast-changing datasets. Skip avoids the
     // "page drifts as data changes" issue, doesn't require a total count, and
     // doesn't slow down on deep pages (no large OFFSET).
     public static CursorPage<Customer> ListByCursor(

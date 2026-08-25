@@ -7,7 +7,7 @@ public sealed record OutboxMessage(Guid Id, string Type, string Payload, int Ret
     public OutboxMessage WithRetry() => this with { RetryCount = RetryCount + 1 };
 }
 
-// "Database" — represents your transactional store.
+// "Database": represents your transactional store.
 // In production this is your SQL DB; outbox rows live in the same transaction
 // as the business write so they can't get out of sync.
 public class FakeDb
@@ -17,7 +17,7 @@ public class FakeDb
 
     public void SaveOrderAndEnqueue(string order, OutboxMessage msg)
     {
-        // Both happen in the same transaction — atomicity guarantee.
+        // Both happen in the same transaction: atomicity guarantee.
         Orders.Add(order);
         Outbox.Add(msg);
     }

@@ -41,7 +41,7 @@ public class JoinQueriesTests : IAsyncLifetime
         await using var db = new CompanyDb(_options);
         var rows = await JoinQueries.InnerJoinAsync(db, default);
 
-        Assert.Equal(3, rows.Count);     // Alex, Priya, Bob — Sneha dropped
+        Assert.Equal(3, rows.Count);     // Alex, Priya, Bob: Sneha dropped
         Assert.All(rows, r => Assert.NotNull(r.DepartmentName));
         Assert.DoesNotContain(rows, r => r.EmployeeName == "Sneha");
     }
@@ -85,7 +85,7 @@ public class JoinQueriesTests : IAsyncLifetime
         await using var db = new CompanyDb(_options);
         var rows = await JoinQueries.InnerJoinAsync(db, default);
 
-        // Finance has no employees — should not appear in the results.
+        // Finance has no employees: should not appear in the results.
         Assert.DoesNotContain(rows, r => r.DepartmentName == "Finance");
     }
 }

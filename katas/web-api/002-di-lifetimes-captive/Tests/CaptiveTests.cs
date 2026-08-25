@@ -22,7 +22,7 @@ public class CaptiveTests
             id2 = scope2.ServiceProvider.GetRequiredService<ISingletonConsumer>().CapturedId;
         }
 
-        Assert.Equal(id1, id2); // captured once at first resolution — scope never refreshed it.
+        Assert.Equal(id1, id2); // captured once at first resolution: scope never refreshed it.
     }
 
     [Fact]

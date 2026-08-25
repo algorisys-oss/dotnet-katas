@@ -1,13 +1,13 @@
 namespace Solution;
 
-// Domain events — the immutable record of what happened.
+// Domain events: the immutable record of what happened.
 public abstract record DomainEvent(Guid AggregateId, DateTimeOffset OccurredAt);
 public sealed record AccountOpened(Guid AggregateId, DateTimeOffset OccurredAt, string Owner) : DomainEvent(AggregateId, OccurredAt);
 public sealed record MoneyDeposited(Guid AggregateId, DateTimeOffset OccurredAt, decimal Amount) : DomainEvent(AggregateId, OccurredAt);
 public sealed record MoneyWithdrawn(Guid AggregateId, DateTimeOffset OccurredAt, decimal Amount) : DomainEvent(AggregateId, OccurredAt);
 public sealed record AccountClosed(Guid AggregateId, DateTimeOffset OccurredAt, string Reason) : DomainEvent(AggregateId, OccurredAt);
 
-// The aggregate — derives current state from events.
+// The aggregate: derives current state from events.
 public class BankAccount
 {
     public Guid Id { get; private set; }
@@ -28,7 +28,7 @@ public class BankAccount
         return acc;
     }
 
-    // Replay constructor — reconstruct from event history.
+    // Replay constructor: reconstruct from event history.
     public static BankAccount FromHistory(IEnumerable<DomainEvent> events)
     {
         var acc = new BankAccount();
@@ -88,7 +88,7 @@ public class BankAccount
     }
 }
 
-// Event store — append-only log per aggregate.
+// Event store: append-only log per aggregate.
 public class InMemoryEventStore
 {
     private readonly Dictionary<Guid, List<DomainEvent>> _streams = new();

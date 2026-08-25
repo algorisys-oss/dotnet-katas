@@ -1,6 +1,6 @@
 ---
 id: architecture/002-cqrs-pattern
-title: "CQRS — split read and write models, and explain when it's worth the cost"
+title: "CQRS: split read and write models, and explain when it's worth the cost"
 topic: architecture
 subtopic: cqrs
 difficulty: senior
@@ -17,8 +17,8 @@ Architect-level interview question:
 
 Build a tiny CQRS skeleton:
 
-- `PlaceOrderCommand` + handler — write side, runs domain logic, persists.
-- `GetOrderSummaryQuery` + handler — read side, hits a different store, returns a denormalised view.
+- `PlaceOrderCommand` + handler: write side, runs domain logic, persists.
+- `GetOrderSummaryQuery` + handler: read side, hits a different store, returns a denormalised view.
 
 Then explain **when CQRS is worth the cost** (and when it's over-engineering).
 
@@ -32,10 +32,10 @@ Then explain **when CQRS is worth the cost** (and when it's over-engineering).
 ## Solution
 
 ```csharp
-// Command — intent to change state. Returns void or just an id.
+// Command: intent to change state. Returns void or just an id.
 public sealed record PlaceOrderCommand(int CustomerId, IReadOnlyList<...> Items);
 
-// Query — asks for data. Read-only.
+// Query: asks for data. Read-only.
 public sealed record GetOrderSummaryQuery(int OrderId);
 public sealed record OrderSummaryView(int OrderId, string CustomerName, decimal Total, int ItemCount);
 
@@ -47,7 +47,7 @@ public class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, int>
 
 public class OrderSummaryHandler : IQueryHandler<GetOrderSummaryQuery, OrderSummaryView>
 {
-    private readonly IOrderReadStore _readStore;    // reads come from here — different store
+    private readonly IOrderReadStore _readStore;    // reads come from here: different store
     public Task<OrderSummaryView?> HandleAsync(GetOrderSummaryQuery q, CancellationToken ct) =>
         _readStore.LoadSummaryAsync(q.OrderId, ct);
 }
@@ -59,7 +59,7 @@ public class OrderSummaryHandler : IQueryHandler<GetOrderSummaryQuery, OrderSumm
 
 **Command Query Responsibility Segregation** is the rule:
 
-- A method that **changes** state (a command) returns nothing actionable — at most an id or success/failure.
+- A method that **changes** state (a command) returns nothing actionable: at most an id or success/failure.
 - A method that **returns** data (a query) does **not** change state.
 
 Once you accept that rule, two consequences follow that look like extra patterns but are really just consequences:
@@ -90,7 +90,7 @@ Read side (denormalised):
   Updated by a projection process (sync or async).
 ```
 
-### The projection — keeping read in sync with write
+### The projection: keeping read in sync with write
 
 After a write, the read side is stale. Options:
 
@@ -98,7 +98,7 @@ After a write, the read side is stale. Options:
 
 2. **Asynchronous via event bus**: the write handler emits an `OrderPlaced` event; a projection worker subscribes and updates the read store. Common shape.
 
-3. **Pull from log**: outbox pattern — write side appends to an outbox table; a worker reads and projects. Resilient.
+3. **Pull from log**: outbox pattern; write side appends to an outbox table; a worker reads and projects. Resilient.
 
 ```text
 [ Command ] ──┐
@@ -110,9 +110,9 @@ After a write, the read side is stale. Options:
                                                   (ms to seconds delay)
 ```
 
-The kata's `Read_and_write_stores_are_independent` test demonstrates this — placing an order fills the write store but the read store stays empty until a projection runs.
+The kata's `Read_and_write_stores_are_independent` test demonstrates this: placing an order fills the write store but the read store stays empty until a projection runs.
 
-### Eventual consistency — the elephant in the room
+### Eventual consistency: the elephant in the room
 
 CQRS introduces a window where the write succeeded but the read store hasn't caught up. UX implications:
 
@@ -130,7 +130,7 @@ Mitigations:
 
 The right choice depends on UX expectations. Banking apps need stronger guarantees; social feeds tolerate seconds of staleness.
 
-### CQRS + Event Sourcing — they compose
+### CQRS + Event Sourcing: they compose
 
 Event Sourcing stores the **stream of events** that produced state, instead of storing the current state directly:
 
@@ -156,7 +156,7 @@ Costs: complexity is significant. Schema migrations are harder (events are immut
 - **CRUD-shaped domain.** If `Order` is just `(Id, CustomerId, Total)` with no business rules, splitting models doubles the code without payoff.
 - **Read and write loads are similar.** No optimisation pressure to split.
 - **The team is small** and operational complexity (extra services, projections, eventual consistency monitoring) costs more than it saves.
-- **You can't tolerate eventual consistency.** Some financial / regulated domains require strict linearisability — CQRS makes that harder.
+- **You can't tolerate eventual consistency.** Some financial / regulated domains require strict linearisability: CQRS makes that harder.
 
 The pragmatic path: start with one model. When *specific queries* become slow or *specific commands* become tangled with read concerns, peel them off. The result looks like CQRS without the upfront cost.
 
@@ -192,7 +192,7 @@ The kata uses raw interfaces to keep dependencies small. In production, MediatR 
 
 - **CQRS pays off when reads and writes have meaningfully different shapes or scales.**
 - **Eventual consistency is the operational cost.** UX must accommodate it.
-- **Event sourcing is independent** — adopt CQRS first, ES only if audit history / replayability is genuinely valuable.
+- **Event sourcing is independent.** Adopt CQRS first, ES only if audit history / replayability is genuinely valuable.
 - **Don't pre-split for "hypothetical scale".** Premature CQRS is worse than no CQRS.
 - **Per-aggregate, not whole-app.** Apply to subdomains where it earns its keep.
 
@@ -201,22 +201,22 @@ The kata uses raw interfaces to keep dependencies small. In production, MediatR 
 1. **Shared model with view DTOs.** Single domain model; controllers project to flat DTOs for response. Cheap; covers most "different shape" cases.
 2. **Materialised views in the database.** Native SQL feature; no app-side projection. Refresh policy is database-managed.
 3. **Read replicas.** Same model, different physical DB instance. Scales reads without changing code.
-4. **GraphQL** — clients shape their own queries. Not strictly CQRS but solves the "rigid read model" problem differently.
-5. **Pure event sourcing** (without CQRS) — stores events, replays them on read. Possible but rare.
+4. **GraphQL.** Clients shape their own queries. Not strictly CQRS but solves the "rigid read model" problem differently.
+5. **Pure event sourcing** (without CQRS): stores events, replays them on read. Possible but rare.
 
 ## Follow-up Questions
 
-- A user places an order, then immediately requests their order list. The list is empty. Whose problem is that — UX, the projection, or the API?
+- A user places an order, then immediately requests their order list. The list is empty. Whose problem is that: UX, the projection, or the API?
 - For 10k orders/sec write load, is CQRS necessary? What about 10/sec? 100/sec?
 - Why is event sourcing harder to refactor than CRUD? (Events are immutable; old events have to keep replaying correctly under new code.)
-- Two services share the same read store. Is that a problem? (Coupling — schema changes affect both. Generally avoid.)
+- Two services share the same read store. Is that a problem? (Coupling, schema changes affect both. Generally avoid.)
 - How does CQRS interact with multi-tenant SaaS? (See [architecture/003-multi-tenant-saas](../003-multi-tenant-saas).)
 
 ## Common Mistakes
 
-- **CQRS-by-default** for CRUD apps — doubled code, no benefit.
-- **Same store, same model, just different method names** — that's not CQRS, just naming.
-- **Synchronous updates that defeat the point** — if the write handler also updates the read store, you've added complexity without scaling benefit.
-- **Ignoring eventual consistency in UX** — users see "your order is missing" and panic.
-- **Event sourcing without CQRS** — you can do it, but most ES-only systems eventually grow CQRS for read performance.
-- **Single MediatR pipeline for everything** — cross-cutting transactions on queries that don't need them; reconsider per-handler.
+- **CQRS-by-default** for CRUD apps: doubled code, no benefit.
+- **Same store, same model, just different method names.** That's not CQRS, just naming.
+- **Synchronous updates that defeat the point.** If the write handler also updates the read store, you've added complexity without scaling benefit.
+- **Ignoring eventual consistency in UX.** Users see "your order is missing" and panic.
+- **Event sourcing without CQRS.** You can do it, but most ES-only systems eventually grow CQRS for read performance.
+- **Single MediatR pipeline for everything.** Cross-cutting transactions on queries that don't need them; reconsider per-handler.

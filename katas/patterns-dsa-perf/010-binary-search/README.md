@@ -26,8 +26,8 @@ Then two follow-ups that separate juniors from mids:
 
 - Sorted ascending, descending, or unspecified? Most binary search assumes ascending.
 - Are duplicates allowed? Affects lower/upper bound semantics.
-- What should we return on duplicates — first match, last match, any match? `IndexOf` is "any"; lower/upper-bound is more specific.
-- Empty array — special-case or fall through naturally?
+- What should we return on duplicates: first match, last match, any match? `IndexOf` is "any"; lower/upper-bound is more specific.
+- Empty array: special-case or fall through naturally?
 
 ## Solution
 
@@ -61,9 +61,9 @@ public static int LowerBound(ReadOnlySpan<int> sorted, int target)
 
 ## Walkthrough
 
-**The overflow bug.** Famously, `java.util.Arrays.binarySearch` had `int mid = (low + high) / 2` for nine years. On arrays of size > 2³⁰ (about 1 billion ints — 4 GB), `low + high` overflows signed `int.MaxValue` and wraps to a negative number. `mid` becomes negative; the next array access throws `IndexOutOfRangeException`. Joshua Bloch wrote it up on the Google Research blog in 2006. The fix is `lo + (hi - lo) / 2`, which never overflows because `(hi - lo)` is bounded by the array length (a non-negative `int`), so adding it to `lo` is safe.
+**The overflow bug.** Famously, `java.util.Arrays.binarySearch` had `int mid = (low + high) / 2` for nine years. On arrays of size > 2³⁰ (about 1 billion ints, 4 GB), `low + high` overflows signed `int.MaxValue` and wraps to a negative number. `mid` becomes negative; the next array access throws `IndexOutOfRangeException`. Joshua Bloch wrote it up on the Google Research blog in 2006. The fix is `lo + (hi - lo) / 2`, which never overflows because `(hi - lo)` is bounded by the array length (a non-negative `int`), so adding it to `lo` is safe.
 
-In .NET this matters less because arrays max out at 2³¹ - 1 elements (and most large allocations hit `Array.MaxLength` ≈ 2.1 billion before that). But the same arithmetic shows up in interval search over computed bounds — e.g., binary searching a `long` value range — where the inputs can absolutely exceed `int.MaxValue`. The pattern is "subtract first, then add" — `lo + (hi - lo) / 2` — and you should write it that way reflexively.
+In .NET this matters less because arrays max out at 2³¹ - 1 elements (and most large allocations hit `Array.MaxLength` ≈ 2.1 billion before that). But the same arithmetic shows up in interval search over computed bounds (e.g., binary searching a `long` value range) where the inputs can absolutely exceed `int.MaxValue`. The pattern is "subtract first, then add" (`lo + (hi - lo) / 2`), and you should write it that way reflexively.
 
 **Closed vs half-open intervals.** The `IndexOf` version uses a *closed* interval `[lo, hi]`: when `lo > hi`, the search space is empty. The lower/upper-bound versions use a *half-open* interval `[lo, hi)`: when `lo == hi`, empty. The half-open version is easier to reason about for "find the position where target should be inserted":
 
@@ -92,16 +92,16 @@ The loop condition (`<=` vs `<`) and the update (`hi = mid - 1` vs `hi = mid`) f
 
 ## Tradeoffs
 
-- **`Array.BinarySearch` is in the BCL** — use it for vanilla "find any match". For lower/upper bound semantics, you need `~` of the negative return value plus careful interpretation; rolling your own is cleaner.
+- **`Array.BinarySearch` is in the BCL.** Use it for vanilla "find any match". For lower/upper bound semantics, you need `~` of the negative return value plus careful interpretation; rolling your own is cleaner.
 - **Linear search beats binary on small arrays.** Below ~32 elements, the branch mispredicts and cache effects make linear faster on modern hardware. The BCL switches strategies internally.
-- **Branchless binary search** uses `mid = lo + (hi - lo) / 2; lo = arr[mid] < target ? mid+1 : lo; hi = arr[mid] >= target ? mid : hi;` — eliminates the conditional branch. Faster on predictable inputs, marginally slower on random.
+- **Branchless binary search** uses `mid = lo + (hi - lo) / 2; lo = arr[mid] < target ? mid+1 : lo; hi = arr[mid] >= target ? mid : hi;`. Eliminates the conditional branch. Faster on predictable inputs, marginally slower on random.
 
 ## Alternatives
 
-1. **Interpolation search** — guesses `mid` proportional to `(target - arr[lo]) / (arr[hi] - arr[lo])`. O(log log n) average for uniformly-distributed data; falls back to O(n) worst case.
-2. **Galloping / exponential search** — first find the range with doubling, then binary search inside. Useful when you don't know the array size, e.g., searching infinite/streamed sequences.
-3. **`SortedSet<T>` / `SortedDictionary<TKey, TValue>`** — when you also need insert/delete in log time. Backed by a red-black tree.
-4. **`ImmutableSortedSet<T>`** — same complexity, immutable snapshots.
+1. **Interpolation search.** Guesses `mid` proportional to `(target - arr[lo]) / (arr[hi] - arr[lo])`. O(log log n) average for uniformly-distributed data; falls back to O(n) worst case.
+2. **Galloping / exponential search.** First find the range with doubling, then binary search inside. Useful when you don't know the array size, e.g., searching infinite/streamed sequences.
+3. **`SortedSet<T>` / `SortedDictionary<TKey, TValue>`**: when you also need insert/delete in log time. Backed by a red-black tree.
+4. **`ImmutableSortedSet<T>`**: same complexity, immutable snapshots.
 
 ## Follow-up Questions
 

@@ -65,7 +65,7 @@ public class RefOutTests
         var a = new Point(0, 0);
         var b = new Point(3, 4);
         Assert.Equal(5.0, RefOut.Distance(in a, in b), 5);
-        // 'in' makes the caller's struct immutable inside the method — no defensive copy needed.
+        // 'in' makes the caller's struct immutable inside the method: no defensive copy needed.
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class RefOutTests
         RefOut.Increment(ref x);
         Assert.Equal(11, x);
 
-        // out does NOT require initialisation — assignment happens inside the method.
+        // out does NOT require initialisation: assignment happens inside the method.
         // Compile would fail if DivMod didn't assign both q and r before returning.
         RefOut.DivMod(7, 2, out int qq, out int rr);
         Assert.Equal(3, qq);

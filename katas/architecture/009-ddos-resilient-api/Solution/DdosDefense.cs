@@ -2,7 +2,7 @@ namespace Solution;
 
 // Layered defense in code: per-IP token bucket + global concurrency cap +
 // progressive penalties for repeat offenders. Real systems also defend at
-// edge / network layers — this is just the application slice.
+// edge / network layers: this is just the application slice.
 
 public sealed record TokenBucket(double Tokens, DateTimeOffset LastRefill);
 

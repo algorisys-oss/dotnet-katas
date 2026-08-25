@@ -31,7 +31,7 @@ public class FakeRepository : IProductRepository
 }
 
 // Naive caching: read-from-cache, on miss read-from-DB and write-back.
-// Vulnerable to cache stampede — N concurrent requests on a cache miss
+// Vulnerable to cache stampede: N concurrent requests on a cache miss
 // each call the DB, then all write to the cache.
 public class NaiveCachedProductService
 {
@@ -59,7 +59,7 @@ public class NaiveCachedProductService
 }
 
 // Stampede-protected: GetOrCreateAsync with a per-key SemaphoreSlim ensures
-// only one concurrent fetch per key — others wait for the first to populate.
+// only one concurrent fetch per key: others wait for the first to populate.
 public class CachedProductService
 {
     private readonly IProductRepository _repo;

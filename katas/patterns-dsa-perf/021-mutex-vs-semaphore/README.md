@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/021-mutex-vs-semaphore
-title: "Mutex vs SemaphoreSlim — pick the right concurrency primitive"
+title: "Mutex vs SemaphoreSlim: pick the right concurrency primitive"
 topic: patterns-dsa-perf
 subtopic: concurrency
 difficulty: mid
@@ -15,7 +15,7 @@ Mid-level interview question:
 
 > "What's the difference between a Mutex and a Semaphore?"
 
-Build a `ConnectionPool` that throttles concurrent operations to N at a time, using `SemaphoreSlim`. Then explain when you'd pick `Mutex` instead — and when neither, you'd just use `lock`.
+Build a `ConnectionPool` that throttles concurrent operations to N at a time, using `SemaphoreSlim`. Then explain when you'd pick `Mutex` instead, and when neither, you'd just use `lock`.
 
 ## Clarifying Questions
 
@@ -56,7 +56,7 @@ public class ConnectionPool
 | `Mutex`            | 1        | cross-process (named) | no     | ~1 µs (kernel)     |
 | `Semaphore`        | N        | cross-process (named) | no     | ~1 µs (kernel)     |
 
-The cost difference is huge: `lock` and `SemaphoreSlim` stay in user mode (managed memory + a thin runtime layer). `Mutex` and `Semaphore` go through the OS kernel — Win32 `WaitForSingleObject` / Linux futex — which is ~100× slower per acquire/release.
+The cost difference is huge: `lock` and `SemaphoreSlim` stay in user mode (managed memory + a thin runtime layer). `Mutex` and `Semaphore` go through the OS kernel, Win32 `WaitForSingleObject` / Linux futex, which is ~100× slower per acquire/release.
 
 ### When to pick each
 
@@ -89,7 +89,7 @@ try { /* critical section */ } finally { _gate.Release(); }
 
 ❌ Don't use for: cross-process coordination (it's in-process only).
 
-The kata's `ConnectionPool` is the canonical use — limit external resource consumption to N at a time. The semaphore's count *is* the available permit count; calling `Release()` more times than you `Wait()`-ed pushes the count above `maxCount` and throws.
+The kata's `ConnectionPool` is the canonical use: limit external resource consumption to N at a time. The semaphore's count *is* the available permit count; calling `Release()` more times than you `Wait()`-ed pushes the count above `maxCount` and throws.
 
 #### `Mutex`
 
@@ -108,26 +108,26 @@ else
 }
 ```
 
-The `Global\\` prefix makes the mutex visible to all sessions on the machine; without it, it's per-session. On Linux, `Mutex` uses a file-based fallback (Mono compatibility) — it works, but cross-process semantics on Linux are quirky.
+The `Global\\` prefix makes the mutex visible to all sessions on the machine; without it, it's per-session. On Linux, `Mutex` uses a file-based fallback (Mono compatibility); it works, but cross-process semantics on Linux are quirky.
 
 ✅ Use for: single-instance app guards, cross-process resource locks (lock files).
-❌ Don't use for: in-process synchronisation (use `lock` or `SemaphoreSlim` — much faster).
+❌ Don't use for: in-process synchronisation (use `lock` or `SemaphoreSlim`, much faster).
 
 #### `Semaphore` (the heavy version)
 
 Like `Mutex` but N-permit. Cross-process, named, kernel-backed. Same use cases as `Mutex` but for "at most N processes can do this thing".
 
-In .NET application code, `SemaphoreSlim` covers 99% of needs. Reach for `Semaphore` only when you need cross-process counting — a very specific use case (e.g., capping the total number of cluster-wide workers).
+In .NET application code, `SemaphoreSlim` covers 99% of needs. Reach for `Semaphore` only when you need cross-process counting: a very specific use case (e.g., capping the total number of cluster-wide workers).
 
 ### What `AbandonedMutexException` means
 
-If a process holding a Mutex crashes without releasing it, the next thread to wait on the mutex receives `AbandonedMutexException`. The wait actually *succeeded* — you now own the mutex — but the runtime warns that the previous holder may have left shared state inconsistent. You should:
+If a process holding a Mutex crashes without releasing it, the next thread to wait on the mutex receives `AbandonedMutexException`. The wait actually *succeeded* (you now own the mutex), but the runtime warns that the previous holder may have left shared state inconsistent. You should:
 
 1. Decide whether to recover or fail loudly.
 2. If recovering, validate or reset the shared resource.
 3. Eventually call `ReleaseMutex()` like normal.
 
-`SemaphoreSlim` doesn't have this concept — it's in-process; if a thread crashes, the AppDomain typically goes with it.
+`SemaphoreSlim` doesn't have this concept: it's in-process; if a thread crashes, the AppDomain typically goes with it.
 
 ### Cancellation
 
@@ -138,7 +138,7 @@ using var cts = new CancellationTokenSource(timeout);
 await _gate.WaitAsync(cts.Token);   // throws OperationCanceledException on timeout
 ```
 
-`Mutex.WaitOne` accepts a timeout but no `CancellationToken` — kernel waits don't integrate with .NET cancellation. Workaround: `WaitOne(0)` in a polling loop with cancellation checks.
+`Mutex.WaitOne` accepts a timeout but no `CancellationToken`: kernel waits don't integrate with .NET cancellation. Workaround: `WaitOne(0)` in a polling loop with cancellation checks.
 
 ### Throughput characteristics
 
@@ -151,25 +151,29 @@ Two orders of magnitude. For high-throughput hot paths, never use `Mutex` for in
 
 When reads vastly outnumber writes (read:write ≥ 10:1), a reader-writer lock lets multiple readers proceed concurrently while writers get exclusive access. Useful for caches, configuration, lookup tables. Adds complexity; only worth it when measured.
 
-### Channels — the modern producer-consumer
+### Channels: the modern producer-consumer
 
 For producer-consumer pipelines, prefer `System.Threading.Channels` (`Channel<T>`). It's allocation-light, supports backpressure, and integrates cleanly with `await foreach`. See `patterns-dsa-perf/003-producer-consumer-channels`.
 
 ## Tradeoffs
 
-- **`lock` for simple in-process mutual exclusion** — fastest, easiest.
-- **`SemaphoreSlim` for async or N-permit gating** — slight cost increase; massive flexibility.
-- **`Mutex` only for cross-process** — kernel-backed, slow, supports `WaitOne` timeouts only.
-- **`Semaphore` only for cross-process N-permit** — same as Mutex but counted.
-- **`ReaderWriterLockSlim` for read-heavy** — measure first; the constant factor isn't free.
+The numbers do most of the arguing. `lock` and `SemaphoreSlim` stay in user mode at roughly 10 ns and 30 ns uncontended; `Mutex` and `Semaphore` cross into the kernel at roughly 1 µs. That is about 100× per acquire and release, so reaching for `Mutex` in-process is not a stylistic mistake but a measurable one on any hot path.
+
+The choice then collapses into two questions. Does the lock have to cross a process boundary? If yes you are on `Mutex` or `Semaphore`, paying kernel cost because there is no alternative. If no, does the critical section contain an `await`, or do you need more than one permit? Either one means `SemaphoreSlim`; neither means `lock`, which is both the cheapest and the clearest.
+
+`SemaphoreSlim(1, 1)` as an async mutex costs you what `lock` gives away free. Nothing enforces balance: a missing `Release()` in a `finally` deadlocks the next caller permanently, and an extra one pushes the count past `maxCount` and throws. A `lock` block cannot be unbalanced because its structure guarantees the exit. Take the semaphore when you need `await` inside, and put the `Release()` in a `finally` every time.
+
+`Mutex` carries two properties `SemaphoreSlim` has no answer for, and one of them is a liability. Cancellation is the liability: `WaitOne` takes a timeout but no `CancellationToken`, because kernel waits do not integrate with .NET cancellation, so cooperative shutdown means polling. `AbandonedMutexException` is the useful one. A crashed holder hands you the lock plus a warning that shared state may be inconsistent, which no in-process primitive can offer, because there the crash usually took the process with it.
+
+`ReaderWriterLockSlim` is the one to measure before adopting. Concurrent readers pay off when reads outnumber writes by 10:1 or more, and its uncontended constant factor is worse than `lock`, so below that ratio you have bought complexity and lost throughput. For producer-consumer specifically, none of these is the answer: `Channel<T>` handles queueing and backpressure with no lock in your code at all.
 
 ## Alternatives
 
-1. **`Interlocked.Exchange` / `Interlocked.CompareExchange`** — for single-value updates without any lock.
-2. **`Channel<T>`** — modern producer-consumer; replaces most `BlockingCollection<T>` use cases.
-3. **`ReaderWriterLockSlim`** — when reads dominate writes by 10×+.
-4. **Lock-free data structures** — `ConcurrentDictionary`, `ConcurrentQueue` — preferred over manual locking when they fit the workload.
-5. **`Lock` (.NET 9+)** — dedicated lock object that the JIT specialises. Faster than `lock(object)`.
+1. **`Interlocked.Exchange` / `Interlocked.CompareExchange`**: for single-value updates without any lock.
+2. **`Channel<T>`**: modern producer-consumer; replaces most `BlockingCollection<T>` use cases.
+3. **`ReaderWriterLockSlim`**: when reads dominate writes by 10×+.
+4. **Lock-free data structures.** `ConcurrentDictionary`, `ConcurrentQueue`: preferred over manual locking when they fit the workload.
+5. **`Lock` (.NET 9+)**: dedicated lock object that the JIT specialises. Faster than `lock(object)`.
 
 ## Follow-up Questions
 
@@ -181,9 +185,9 @@ For producer-consumer pipelines, prefer `System.Threading.Channels` (`Channel<T>
 
 ## Common Mistakes
 
-- Using `Mutex` inside a single process — 100× slower than `lock`.
-- Forgetting `try/finally` around `_gate.Release()` — exception leaks the permit, eventual deadlock.
-- Calling `Release()` more times than `Wait()` — semaphore overshoots `maxCount`, throws.
-- Using `lock` around `await` (pre-C# 13) — incorrect re-entrancy semantics.
-- Exposing the semaphore externally — anyone can `Release` and break invariants.
-- Setting `maxCount` low and seeing throughput collapse — measure capacity before constraining.
+- Using `Mutex` inside a single process: 100× slower than `lock`.
+- Forgetting `try/finally` around `_gate.Release()`: exception leaks the permit, eventual deadlock.
+- Calling `Release()` more times than `Wait()`: semaphore overshoots `maxCount`, throws.
+- Using `lock` around `await` (pre-C# 13): incorrect re-entrancy semantics.
+- Exposing the semaphore externally: anyone can `Release` and break invariants.
+- Setting `maxCount` low and seeing throughput collapse: measure capacity before constraining.

@@ -27,7 +27,7 @@ Build:
 - **Algorithm**: fixed window, sliding window, token bucket, leaky bucket? (Different responsiveness/burst trade-offs.)
 - **Idempotency scope**: per-user or global? Affects key collisions.
 - **Idempotency TTL**: 24 hours, 7 days, forever? (Replays after expiry hit the DB twice.)
-- **What happens if the original request was 4xx/5xx — do we replay the failure or retry?** (Standard: replay only success, 2xx responses.)
+- **What happens if the original request was 4xx/5xx: do we replay the failure or retry?** (Standard: replay only success, 2xx responses.)
 
 ## Solution
 
@@ -90,7 +90,7 @@ app.Use(async (ctx, next) =>
 
 ## Walkthrough
 
-### Rate limiting algorithms — pick one
+### Rate limiting algorithms: pick one
 
 | Algorithm | How | Pro | Con |
 |---|---|---|---|
@@ -110,11 +110,11 @@ Without partitioning, one IP can exhaust the global limit and starve everyone. P
 - **API key** (B2B).
 - **Endpoint + IP** (different limits per endpoint).
 
-`PartitionedRateLimiter.Create<HttpContext, TKey>` lets the partition key be anything — the kata uses IP. In production, fall back to user ID when authenticated, IP otherwise.
+`PartitionedRateLimiter.Create<HttpContext, TKey>` lets the partition key be anything: the kata uses IP. In production, fall back to user ID when authenticated, IP otherwise.
 
 ### `Retry-After` header is mandatory
 
-When you return 429, include `Retry-After: <seconds>`. Well-behaved clients (most HTTP libraries, CDN edge nodes) parse it and back off accordingly. Without it, clients may retry immediately and just hit the rate limit again — wasting both ends.
+When you return 429, include `Retry-After: <seconds>`. Well-behaved clients (most HTTP libraries, CDN edge nodes) parse it and back off accordingly. Without it, clients may retry immediately and just hit the rate limit again: wasting both ends.
 
 The header can be a number of seconds *or* an HTTP-date. Seconds is simpler.
 
@@ -122,15 +122,15 @@ The header can be a number of seconds *or* an HTTP-date. Seconds is simpler.
 
 In-process limiter works for single-instance services. For horizontal scaling:
 
-- **Sticky sessions** — route the same client to the same instance. Hack; defeats load balancing.
-- **Redis-backed counters** — `INCR` + `EXPIRE` per partition. Each instance reads a shared counter. Adds 1-2 ms per request.
-- **Layer-7 load balancer** — many cloud LBs (Cloudflare, AWS WAF, Azure Front Door) do rate limiting at the edge. Often the right choice for public APIs — cheaper and faster.
+- **Sticky sessions.** Route the same client to the same instance. Hack; defeats load balancing.
+- **Redis-backed counters.** `INCR` + `EXPIRE` per partition. Each instance reads a shared counter. Adds 1-2 ms per request.
+- **Layer-7 load balancer.** Many cloud LBs (Cloudflare, AWS WAF, Azure Front Door) do rate limiting at the edge. Often the right choice for public APIs: cheaper and faster.
 
 The .NET built-in is in-process. For multi-instance: combine with edge limiting, or use a Redis-backed library.
 
 ### Why idempotency matters for POST
 
-GET and DELETE are naturally idempotent — calling twice has the same effect as calling once. POST is the dangerous one: "create order" called twice creates two orders. With network retries (mobile flaky connections, gateway timeouts, client crashes), the same request can be retried without the client knowing whether the first attempt succeeded.
+GET and DELETE are naturally idempotent: calling twice has the same effect as calling once. POST is the dangerous one: "create order" called twice creates two orders. With network retries (mobile flaky connections, gateway timeouts, client crashes), the same request can be retried without the client knowing whether the first attempt succeeded.
 
 The Idempotency-Key pattern (popularised by Stripe):
 
@@ -143,13 +143,13 @@ Network drops; client retries with same key:     Server sees duplicate; replays 
 Result: client sees one order, even after a network retry.
 ```
 
-### Implementation detail — capture the response body
+### Implementation detail: capture the response body
 
 The middleware must *capture* the response written by downstream handlers, store it under the key, and then re-emit it on the wire. The stream juggling looks awkward but is necessary:
 
 ```text
 1. Replace Response.Body with a MemoryStream.
-2. Call next() — handler writes to the MemoryStream.
+2. Call next(): handler writes to the MemoryStream.
 3. Read MemoryStream → store under the key.
 4. Restore the original Response.Body and copy MemoryStream → it.
 ```
@@ -159,12 +159,12 @@ If you skipped step 3, you'd have nothing to replay. If you skipped step 4, the 
 ### Idempotency rules
 
 - **Apply only to mutation methods** (POST, PUT, PATCH, DELETE). GET should be idempotent already.
-- **Cache only successful responses** (2xx). Don't cache 4xx/5xx — let the client retry on transient failures.
+- **Cache only successful responses** (2xx). Don't cache 4xx/5xx: let the client retry on transient failures.
 - **Set a TTL** on the cache (24 hours typical). Long enough to outlast retries; short enough to bound memory.
-- **Scope by user** in case keys collide across users — common pattern: `{userId}:{idempotencyKey}`.
-- **Validate the request body matches** if you're paranoid — same key with different body should be a 422 (unprocessable). Stripe does this.
+- **Scope by user** in case keys collide across users: common pattern: `{userId}:{idempotencyKey}`.
+- **Validate the request body matches** if you're paranoid: same key with different body should be a 422 (unprocessable). Stripe does this.
 
-### Production storage — Redis with TTL
+### Production storage: Redis with TTL
 
 ```csharp
 public class RedisIdempotencyStore : IIdempotencyStore
@@ -174,7 +174,7 @@ public class RedisIdempotencyStore : IIdempotencyStore
 }
 ```
 
-Redis is the natural fit — fast, atomic SET-with-EXPIRE, distributed. The kata uses an in-memory `ConcurrentDictionary` for testability.
+Redis is the natural fit: fast, atomic SET-with-EXPIRE, distributed. The kata uses an in-memory `ConcurrentDictionary` for testability.
 
 ### Race condition: two concurrent requests with the same key
 
@@ -189,39 +189,39 @@ T2:   read key → not found (T1 hasn't written yet) → process → write
 Both end up creating duplicates. Fixes:
 
 - **Distributed lock per key** (Redis SET NX / `SemaphoreSlim` per key in single-instance).
-- **Atomic "claim" then process** — `INSERT ... ON CONFLICT DO NOTHING`; loser sees existing row.
-- **Database unique constraint** on the idempotency key — duplicate insert throws; treat as "already processed".
+- **Atomic "claim" then process.** `INSERT ... ON CONFLICT DO NOTHING`; loser sees existing row.
+- **Database unique constraint** on the idempotency key: duplicate insert throws; treat as "already processed".
 
-Production implementations use one of these. The kata's in-memory store is "claim by writing", which is racy by design but simple — acceptable for the scope.
+Production implementations use one of these. The kata's in-memory store is "claim by writing", which is racy by design but simple: acceptable for the scope.
 
 ## Tradeoffs
 
 - **Built-in `RateLimiter`** is fine for in-process / single instance. For multi-instance, supplement with edge limiting or Redis.
 - **Fixed window** is simple but burst-prone at boundaries. Sliding window costs more memory.
-- **Idempotency adds latency** — every POST does a cache lookup. Negligible vs DB write.
-- **Idempotency assumes the client cooperates** — generates and reuses a stable key on retry. If clients always generate fresh keys, the protection is gone.
-- **TTL bounds the protection** — if the cache expires and the client retries, you get a duplicate. Pick TTL based on retry policies.
+- **Idempotency adds latency.** Every POST does a cache lookup. Negligible vs DB write.
+- **Idempotency assumes the client cooperates.** Generates and reuses a stable key on retry. If clients always generate fresh keys, the protection is gone.
+- **TTL bounds the protection.** If the cache expires and the client retries, you get a duplicate. Pick TTL based on retry policies.
 
 ## Alternatives
 
-1. **Polly's RateLimit policies** — same idea, different API. Useful when applying rate limiting to outgoing HTTP calls (egress) instead of incoming.
-2. **Cloudflare / AWS WAF / Azure Front Door** — rate limit at the edge; far cheaper than per-request app code.
-3. **Database-level idempotency** — a UNIQUE constraint on `(idempotency_key, user_id)`. INSERT-ON-DUPLICATE handles concurrency naturally.
-4. **Outbox pattern** — for the case where idempotency must extend to side effects (email sent, payment charged), persist the work as an event and dedupe on processing.
+1. **Polly's RateLimit policies.** Same idea, different API. Useful when applying rate limiting to outgoing HTTP calls (egress) instead of incoming.
+2. **Cloudflare / AWS WAF / Azure Front Door.** Rate limit at the edge; far cheaper than per-request app code.
+3. **Database-level idempotency.** A UNIQUE constraint on `(idempotency_key, user_id)`. INSERT-ON-DUPLICATE handles concurrency naturally.
+4. **Outbox pattern.** For the case where idempotency must extend to side effects (email sent, payment charged), persist the work as an event and dedupe on processing.
 
 ## Follow-up Questions
 
 - A request times out before the response reaches the client. What does the client do, and what should the server have done?
 - Why is GET naturally idempotent? Are there exceptions? (PATCH-like semantics on read-trackers.)
 - The cache stores successful responses. What about partial successes (200 with a "warning" body)? Cache or not?
-- How does Stripe handle the case where the same idempotency key has different request bodies? (HTTP 422 — Unprocessable.)
+- How does Stripe handle the case where the same idempotency key has different request bodies? (HTTP 422, Unprocessable.)
 - Implement a sliding-window rate limiter from scratch. Where does the state live?
 
 ## Common Mistakes
 
-- Returning 429 without `Retry-After` — clients retry immediately, hammering you.
-- Caching error responses as idempotent — client never gets the chance to fix and retry.
-- Per-IP rate limiting without per-user fallback — many users behind a corporate NAT share an IP.
-- Idempotency-Key without a TTL — cache grows unbounded.
-- Race on first-write — two concurrent requests both create new records when one should replay the other's.
-- Trusting the client to generate unique keys — sometimes they don't (bug, fixed UUID). Add server-side dedup checks.
+- Returning 429 without `Retry-After`: clients retry immediately, hammering you.
+- Caching error responses as idempotent: client never gets the chance to fix and retry.
+- Per-IP rate limiting without per-user fallback: many users behind a corporate NAT share an IP.
+- Idempotency-Key without a TTL: cache grows unbounded.
+- Race on first-write: two concurrent requests both create new records when one should replay the other's.
+- Trusting the client to generate unique keys: sometimes they don't (bug, fixed UUID). Add server-side dedup checks.

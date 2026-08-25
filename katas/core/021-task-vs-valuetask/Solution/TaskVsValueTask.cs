@@ -5,7 +5,7 @@ public class CachedFetcher
     private int? _cached;
     public int RemoteCalls { get; private set; }
 
-    // Task<int> — always allocates a Task object, even when the result is
+    // Task<int>: always allocates a Task object, even when the result is
     // immediately available from the cache.
     public async Task<int> GetWithTaskAsync()
     {
@@ -16,7 +16,7 @@ public class CachedFetcher
         return _cached.Value;
     }
 
-    // ValueTask<int> — synchronous-completion fast path doesn't allocate.
+    // ValueTask<int>: synchronous-completion fast path doesn't allocate.
     // Allocates only when the awaited operation actually yields control.
     public ValueTask<int> GetWithValueTaskAsync()
     {

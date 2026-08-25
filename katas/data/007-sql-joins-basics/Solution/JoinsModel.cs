@@ -29,7 +29,7 @@ public sealed record DepartmentHeadcount(string DepartmentName, int Headcount);
 
 public static class JoinQueries
 {
-    // INNER JOIN — keep only rows where BOTH sides have a match.
+    // INNER JOIN: keep only rows where BOTH sides have a match.
     // Employees with no department are dropped.
     public static Task<List<EmployeeWithDept>> InnerJoinAsync(CompanyDb db, CancellationToken ct) =>
         db.Employees
@@ -39,7 +39,7 @@ public static class JoinQueries
                 (e, d) => new EmployeeWithDept(e.Name, d.Name))
             .ToListAsync(ct);
 
-    // LEFT JOIN — keep ALL employees, even those without a department.
+    // LEFT JOIN: keep ALL employees, even those without a department.
     // The DepartmentName is null for unmatched rows.
     public static Task<List<EmployeeWithDept>> LeftJoinAsync(CompanyDb db, CancellationToken ct) =>
         db.Employees
@@ -52,7 +52,7 @@ public static class JoinQueries
                 (x, d) => new EmployeeWithDept(x.e.Name, d == null ? null : d.Name))
             .ToListAsync(ct);
 
-    // Aggregate — headcount per department using GROUP BY equivalent.
+    // Aggregate: headcount per department using GROUP BY equivalent.
     public static Task<List<DepartmentHeadcount>> HeadcountAsync(CompanyDb db, CancellationToken ct) =>
         db.Departments
             .Select(d => new DepartmentHeadcount(
@@ -60,7 +60,7 @@ public static class JoinQueries
                 db.Employees.Count(e => e.DepartmentId == d.Id)))
             .ToListAsync(ct);
 
-    // CROSS JOIN — every employee paired with every department. Rare but useful for
+    // CROSS JOIN: every employee paired with every department. Rare but useful for
     // exhaustive computations (matrix-shaped reports).
     public static Task<List<(string Employee, string Department)>> CrossJoinAsync(CompanyDb db, CancellationToken ct) =>
         db.Employees.SelectMany(

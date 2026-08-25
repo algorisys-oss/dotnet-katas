@@ -8,7 +8,7 @@ public sealed record UploadResult(string FileName, long ByteCount, string Sha256
 
 public static class FileUpload
 {
-    // BAD — buffers the whole file in memory before processing.
+    // BAD: buffers the whole file in memory before processing.
     // For 1 GB upload, allocates 1 GB of heap (and may OOM).
     public static async Task<UploadResult> ReadAllToMemoryAsync(
         IFormFile file, CancellationToken ct)
@@ -22,7 +22,7 @@ public static class FileUpload
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Substring(0, 8));
     }
 
-    // GOOD — process the stream in chunks; bounded memory.
+    // GOOD: process the stream in chunks; bounded memory.
     public static async Task<UploadResult> StreamThroughHasherAsync(
         Stream stream, string fileName, CancellationToken ct)
     {
@@ -44,7 +44,7 @@ public static class FileUpload
             Convert.ToHexString(sha.Hash!).Substring(0, 8));
     }
 
-    // STREAMING multipart — read sections one at a time without buffering the whole body.
+    // STREAMING multipart: read sections one at a time without buffering the whole body.
     // Right for unknown number of files / mixed parts.
     public static async Task<UploadResult> ProcessMultipartAsync(
         Stream requestBody, string contentType, CancellationToken ct)

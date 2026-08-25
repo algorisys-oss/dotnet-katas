@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/026-burst-handling-bulkhead
-title: "Survive a Black Friday spike — bulkhead, queue, shed-load, autoscale signals"
+title: "Survive a Black Friday spike: bulkhead, queue, shed-load, autoscale signals"
 topic: patterns-dsa-perf
 subtopic: scalability
 difficulty: senior
@@ -68,9 +68,9 @@ public class Bulkhead
 
 ### Three failure modes a Black Friday spike causes
 
-1. **Thread pool exhaustion** — every request takes a thread; under spike the thread pool fills, latencies cascade.
-2. **Downstream collapse** — DB connections, third-party APIs hit their own limits and start failing all your requests.
-3. **Cascading retries** — clients retry their failed requests, multiplying the load right when you're trying to recover.
+1. **Thread pool exhaustion.** Every request takes a thread; under spike the thread pool fills, latencies cascade.
+2. **Downstream collapse.** DB connections, third-party APIs hit their own limits and start failing all your requests.
+3. **Cascading retries.** Clients retry their failed requests, multiplying the load right when you're trying to recover.
 
 The bulkhead pattern addresses #2 directly and helps #1 and #3 indirectly.
 
@@ -103,7 +103,7 @@ Request arrives:
   └─→ Queue full?           → SHED (fail fast with 503)
 ```
 
-This is **load shedding** — actively rejecting work when you can't keep up. Counterintuitive but critical: by failing fast on the excess, you protect the requests you *can* serve from getting starved.
+This is **load shedding**: actively rejecting work when you can't keep up. Counterintuitive but critical: by failing fast on the excess, you protect the requests you *can* serve from getting starved.
 
 The kata's `Bulkhead_sheds_load_when_queue_is_full` test demonstrates: 10 requests against a 1-concurrent + 2-queue bulkhead → some accepted, some shed.
 
@@ -135,9 +135,9 @@ For 50 concurrent slots, 500ms typical request, willing to wait 2s at p99:
 queue ≈ 50 × 2000 / 500 = 200
 ```
 
-Queues much deeper than that hide problems — work piles up faster than it drains, but the system "looks fine" from the inside.
+Queues much deeper than that hide problems: work piles up faster than it drains, but the system "looks fine" from the inside.
 
-### Bulkhead vs circuit breaker — different jobs
+### Bulkhead vs circuit breaker: different jobs
 
 These are often confused:
 
@@ -175,14 +175,14 @@ metrics.Counter("bulkhead_shed_total", _bulkhead.Shed);
 
 For a Black Friday-style burst:
 
-1. **Bulkheads on every external dependency** — DB, cache, payment gateway, email, search.
-2. **Rate limiting at the edge** — Cloudflare / WAF, before the request even reaches your servers.
+1. **Bulkheads on every external dependency.** DB, cache, payment gateway, email, search.
+2. **Rate limiting at the edge.** Cloudflare / WAF, before the request even reaches your servers.
 3. **Circuit breakers** on flaky downstreams.
-4. **Cache aggressively** — Redis for read-heavy data; cache product pages, not just data.
-5. **Pre-scale** — don't rely on autoscale during the spike; pre-warm 2-3× normal capacity.
-6. **Queue async work** — emails, audit logs, analytics → outbox → background workers.
-7. **Static "we're busy" page** — when overloaded, serve a static 503 with `Retry-After` instead of failing requests halfway through.
-8. **Fail-open vs fail-closed** decisions — payment gateway down? Block orders (fail-closed). Recommendation engine down? Show defaults (fail-open).
+4. **Cache aggressively.** Redis for read-heavy data; cache product pages, not just data.
+5. **Pre-scale.** Don't rely on autoscale during the spike; pre-warm 2-3× normal capacity.
+6. **Queue async work.** Emails, audit logs, analytics → outbox → background workers.
+7. **Static "we're busy" page.** When overloaded, serve a static 503 with `Retry-After` instead of failing requests halfway through.
+8. **Fail-open vs fail-closed** decisions: payment gateway down? Block orders (fail-closed). Recommendation engine down? Show defaults (fail-open).
 
 ### Operational mindset
 
@@ -192,8 +192,8 @@ The bulkhead doesn't increase capacity. It **clarifies** when you're at capacity
 
 ### .NET specifics
 
-- `SemaphoreSlim` for the slot counter — async-friendly, fast.
-- `Channel<T>` for the queue — bounded, supports `DropWrite` / `DropNewest` / `DropOldest` policies.
+- `SemaphoreSlim` for the slot counter: async-friendly, fast.
+- `Channel<T>` for the queue: bounded, supports `DropWrite` / `DropNewest` / `DropOldest` policies.
 - `Polly`'s `BulkheadStrategy` (v8+) provides this pattern packaged with retry/circuit-breaker integration.
 - `Microsoft.AspNetCore.RateLimiting` (`AddConcurrencyLimiter`) is a built-in bulkhead at the request layer.
 
@@ -201,18 +201,18 @@ For new code, prefer the BCL's built-ins or Polly. The kata builds it from primi
 
 ## Tradeoffs
 
-- **Bulkhead per resource**, not per service — different downstreams have different limits.
-- **Queue depth tuning is critical** — too shallow drops legitimate traffic; too deep hides problems.
-- **Shed loudly** — clients need to know they were shed (503 with Retry-After), not just timeout.
+- **Bulkhead per resource**, not per service: different downstreams have different limits.
+- **Queue depth tuning is critical.** Too shallow drops legitimate traffic; too deep hides problems.
+- **Shed loudly.** Clients need to know they were shed (503 with Retry-After), not just timeout.
 - **Combine with circuit breakers** for full resilience.
-- **Pair with rate limiting at the edge** — the cheaper place to reject is upstream of your servers.
+- **Pair with rate limiting at the edge.** The cheaper place to reject is upstream of your servers.
 
 ## Alternatives
 
-1. **`Polly.Bulkhead`** — same pattern, packaged. Use this in production.
-2. **`AddConcurrencyLimiter`** in `Microsoft.AspNetCore.RateLimiting` — request-level bulkhead built into ASP.NET Core.
-3. **Token bucket / leaky bucket rate limiter** — fixes the *rate* of work; bulkhead fixes the *concurrency*. Different tools.
-4. **Bulkhead at the queue layer** — upstream queue depth caps load; rare in HTTP-driven systems.
+1. **`Polly.Bulkhead`**: same pattern, packaged. Use this in production.
+2. **`AddConcurrencyLimiter`** in `Microsoft.AspNetCore.RateLimiting`: request-level bulkhead built into ASP.NET Core.
+3. **Token bucket / leaky bucket rate limiter.** Fixes the *rate* of work; bulkhead fixes the *concurrency*. Different tools.
+4. **Bulkhead at the queue layer.** Upstream queue depth caps load; rare in HTTP-driven systems.
 
 ## Follow-up Questions
 
@@ -224,9 +224,9 @@ For new code, prefer the BCL's built-ins or Polly. The kata builds it from primi
 
 ## Common Mistakes
 
-- **Unbounded queue** — under spike, memory blows up; latency explodes; clients retry → worse.
-- **One bulkhead for everything** — slow email blocks orders.
-- **No metrics** — you don't know you're shedding until users complain.
-- **Bulkhead but no circuit breaker** — overload the downstream, but keep trying instead of backing off.
-- **Bulkhead at the wrong level** — at the controller (too coarse) or per-method (too fine).
-- **Setting `MaxConcurrency` higher than the downstream's actual capacity** — the bulkhead doesn't help; you've just moved the bottleneck.
+- **Unbounded queue.** Under spike, memory blows up; latency explodes; clients retry → worse.
+- **One bulkhead for everything.** Slow email blocks orders.
+- **No metrics.** You don't know you're shedding until users complain.
+- **Bulkhead but no circuit breaker.** Overload the downstream, but keep trying instead of backing off.
+- **Bulkhead at the wrong level.** At the controller (too coarse) or per-method (too fine).
+- **Setting `MaxConcurrency` higher than the downstream's actual capacity.** The bulkhead doesn't help; you've just moved the bottleneck.

@@ -1,6 +1,6 @@
 ---
 id: data/005-optimistic-concurrency
-title: "Two users open the same record, both edit, both save. How do you make the second save fail — correctly?"
+title: "Two users open the same record, both edit, both save. How do you make the second save fail: correctly?"
 topic: data
 subtopic: concurrency
 difficulty: senior
@@ -21,9 +21,9 @@ t=3  Result: Price: 100 (Bob overwrote Alice's update), Stock: 45
 ```
 
 1. What's the mechanism to make Bob's save fail *or* merge safely?
-2. Implement it in EF Core. Handle the exception well — what does "well" mean here?
+2. Implement it in EF Core. Handle the exception well: what does "well" mean here?
 3. How do you expose this to an HTTP client so the client can decide to merge or re-prompt?
-4. When is optimistic wrong — i.e. when should you go pessimistic (`SELECT ... FOR UPDATE`)?
+4. When is optimistic wrong: i.e. when should you go pessimistic (`SELECT ... FOR UPDATE`)?
 
 ## Clarifying Questions
 
@@ -121,7 +121,7 @@ Server (if match): 200 OK,  ETag: "AAAAAAAAA9k="
 Server (if stale): 412 Precondition Failed
 ```
 
-This is cleaner than sticking `RowVersion` in the body — it's standardised, cacheable, and tools like CDNs respect it.
+This is cleaner than sticking `RowVersion` in the body: it's standardised, cacheable, and tools like CDNs respect it.
 
 **Retry logic.** Server-side retry is appropriate when the "collision" is a clock race, not a semantic one. For a stock decrement (`stock -= 1`), loading fresh and retrying is correct. For a name change, retrying blindly would overwrite. Rule: retry if your change commutes with other changes; never retry if it doesn't.
 
@@ -148,7 +148,7 @@ for (var attempt = 0; attempt < 3; attempt++)
 ## Alternatives
 
 1. **Per-field versioning.** Track last-updated-by per field (vector clock). Merge field-by-field. Complex; used in collaborative docs (Google Docs OT), not REST CRUD.
-2. **Event sourcing.** No "update" at all — append events. Conflict becomes event ordering / projection logic, not an exception at write time.
+2. **Event sourcing.** No "update" at all: append events. Conflict becomes event ordering / projection logic, not an exception at write time.
 3. **Idempotency keys.** Client sends `Idempotency-Key` header; server detects duplicate and returns cached response. Orthogonal to concurrency; covers the "retry the same request" case, not the "concurrent distinct updates" case.
 4. **CRDTs.** Conflict-free by construction for specific data types (counters, sets). Extreme for a typical CRUD app; essential for offline-first distributed systems.
 
@@ -164,6 +164,6 @@ for (var attempt = 0; attempt < 3; attempt++)
 
 - Handling `DbUpdateConcurrencyException` by calling `SaveChanges()` again *without* reloading. Same stale token; same failure.
 - Using a `DateTime LastModified` as the concurrency token. Clock skew, granularity, resolution issues. Use `byte[] RowVersion` or an `int Version` bumped in a trigger.
-- Returning 500 on concurrency conflict. It's a 409 or 412 — the request was well-formed, the state disagreed.
+- Returning 500 on concurrency conflict. It's a 409 or 412: the request was well-formed, the state disagreed.
 - Retrying 5 times in the handler with no jitter. Stampeding herd when the underlying issue is contention, not a transient blip.
 - Silent "last-write-wins" UI that swallows the conflict. Users lose edits without knowing.

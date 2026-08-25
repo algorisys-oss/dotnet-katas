@@ -21,7 +21,7 @@ A partner integration sends `GET /orders?ids=1,2,3` and gets `[]` back. They try
 
 1. Why does one shape bind and the other doesn't?
 2. How would you make both shapes work?
-3. Nested DTO: `GET /search?filter.min=10&filter.max=20&tags=a&tags=b` — what does the default bind look like?
+3. Nested DTO: `GET /search?filter.min=10&filter.max=20&tags=a&tags=b`; what does the default bind look like?
 4. What changes if the endpoint is a controller vs a minimal API?
 
 ## Clarifying Questions
@@ -52,7 +52,7 @@ public readonly record struct IntList(IReadOnlyList<int> Values)
 app.MapGet("/orders", (IntList ids) => ids.Values);
 // Accepts:
 //   /orders?ids=1,2,3           → IntList([1,2,3])   (TryParse path)
-//   /orders?ids=1&ids=2&ids=3   → only the LAST wins with TryParse path — see walkthrough
+//   /orders?ids=1&ids=2&ids=3   → only the LAST wins with TryParse path: see walkthrough
 ```
 
 For the "repeated key" shape to also work, keep the `int[]` parameter; for the comma-separated shape, either accept `string` and split, or use the `IntList` wrapper above. The clean answer is *pick one* and document it in the OpenAPI schema. If you must support both, accept `string ids` and split on either repeat or comma in handler code.
@@ -61,11 +61,11 @@ For the "repeated key" shape to also work, keep the `int[]` parameter; for the c
 
 Minimal APIs bind query-string values using three rules, in priority order:
 
-1. **`TryParse(string, IFormatProvider?, out T)`** on the parameter type — if present, the raw query value is handed to it.
-2. **`BindAsync(HttpContext)`** static on the parameter type — for richer bindings.
-3. **Array / collection parameter** — ASP.NET binds *repeated query keys* (`?ids=1&ids=2`) to an array. The default `QueryCollection` maps `ids` to a `StringValues` containing both entries.
+1. **`TryParse(string, IFormatProvider?, out T)`** on the parameter type: if present, the raw query value is handed to it.
+2. **`BindAsync(HttpContext)`** static on the parameter type: for richer bindings.
+3. **Array / collection parameter.** ASP.NET binds *repeated query keys* (`?ids=1&ids=2`) to an array. The default `QueryCollection` maps `ids` to a `StringValues` containing both entries.
 
-There is no default binder for "comma-separated in a single key → array". `?ids=1,2,3` populates `StringValues("1,2,3")` — a single-entry sequence. Binding to `int[]` fails to parse `"1,2,3"` as `int` and falls back to `default(int[])` → `null` / empty depending on nullability.
+There is no default binder for "comma-separated in a single key → array". `?ids=1,2,3` populates `StringValues("1,2,3")`: a single-entry sequence. Binding to `int[]` fails to parse `"1,2,3"` as `int` and falls back to `default(int[])` → `null` / empty depending on nullability.
 
 ```text
 Query string            StringValues lookup for "ids"       Bind to int[]
@@ -83,7 +83,7 @@ filter.max=20  → req.Filter.Max = 20
 tags=a&tags=b  → req.Tags = ["a","b"]
 ```
 
-Minimal APIs don't auto-bind complex types from query strings — you need `[AsParameters]` in .NET 7+:
+Minimal APIs don't auto-bind complex types from query strings; you need `[AsParameters]` in .NET 7+:
 
 ```csharp
 app.MapGet("/search", ([AsParameters] SearchRequest req) => ...);
@@ -95,9 +95,9 @@ Controllers bind complex types from query by default when `[FromQuery]` is appli
 
 ## Tradeoffs
 
-- **Repeated key (`ids=1&ids=2`)** — canonical HTTP idiom, supported by every client library, mirrors OpenAPI `style=form, explode=true`. Prefer this.
-- **Comma-separated (`ids=1,2,3`)** — shorter URLs, harder to escape when values contain commas, mirrors OpenAPI `style=form, explode=false`. Common in partner APIs that came from Java / PHP conventions.
-- **Custom `TryParse` or `BindAsync`** keeps the handler signature clean but hides behaviour. Document it — and in minimal APIs, wire `WithOpenApi(o => ...)` to emit the right schema.
+- **Repeated key (`ids=1&ids=2`)**: canonical HTTP idiom, supported by every client library, mirrors OpenAPI `style=form, explode=true`. Prefer this.
+- **Comma-separated (`ids=1,2,3`)**: shorter URLs, harder to escape when values contain commas, mirrors OpenAPI `style=form, explode=false`. Common in partner APIs that came from Java / PHP conventions.
+- **Custom `TryParse` or `BindAsync`** keeps the handler signature clean but hides behaviour. Document it, and in minimal APIs, wire `WithOpenApi(o => ...)` to emit the right schema.
 - **Accepting both** sounds polite but widens the input surface. Every bug you have in the endpoint now has two code paths.
 
 ## Alternatives
@@ -122,7 +122,7 @@ Controllers bind complex types from query by default when `[FromQuery]` is appli
 ## Common Mistakes
 
 - Writing `public IActionResult Get([FromQuery] int[] ids)` and testing only with repeated keys, then shipping to a partner who sends CSV.
-- Assuming `TryParse` runs *after* the collection binder. It runs *instead* — once you add `TryParse`, the collection path is gone.
+- Assuming `TryParse` runs *after* the collection binder. It runs *instead*: once you add `TryParse`, the collection path is gone.
 - Forgetting that `StringValues` with `""` and with `null` are different; binders collapse them in surprising ways.
 - Using `[FromForm]` and `[FromBody]` on the same action. The request can only be one content type.
 - Letting model validation silently succeed for missing fields because the DTO has default value types. Always use `required` modifier on DTOs.

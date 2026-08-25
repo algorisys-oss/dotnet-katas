@@ -17,7 +17,7 @@ app.MapGet("/checkout/{amount:decimal}", async (decimal amount, IFeatureManager 
     return Results.Ok(new { flow = "old", message = mode.Charge(amount) });
 });
 
-// Read structured config — typed via IOptions<T>.
+// Read structured config: typed via IOptions<T>.
 app.MapGet("/config", (IConfiguration config) =>
 {
     var section = config.GetSection("Pricing");

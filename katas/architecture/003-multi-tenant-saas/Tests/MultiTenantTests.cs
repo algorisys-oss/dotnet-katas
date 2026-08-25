@@ -38,7 +38,7 @@ public class MultiTenantTests
         var repo = new InMemoryOrderRepository();
         var acme = new PooledOrderQueries(new TenantContext("acme"), repo);
 
-        // Caller tries to write into another tenant by setting TenantId — should be overridden.
+        // Caller tries to write into another tenant by setting TenantId: should be overridden.
         await acme.SaveAsync(new Order { TenantId = "globex", Customer = "x", Total = 1 }, default);
 
         Assert.All(repo.AllAcrossAllTenants(), o => Assert.Equal("acme", o.TenantId));

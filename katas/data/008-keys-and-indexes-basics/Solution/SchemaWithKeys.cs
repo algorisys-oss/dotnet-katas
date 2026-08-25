@@ -5,7 +5,7 @@ namespace Solution;
 
 public class Customer
 {
-    public int Id { get; set; }                       // primary key — auto-increment by convention
+    public int Id { get; set; }                       // primary key: auto-increment by convention
     public string Email { get; set; } = "";           // unique index target
     public string Name { get; set; } = "";
     public List<Order> Orders { get; set; } = new();  // one-to-many
@@ -53,11 +53,11 @@ public static class KeyOperations
     public static Task<Customer?> FindByIdAsync(ShopDb db, int id, CancellationToken ct) =>
         db.Customers.FindAsync(new object?[] { id }, ct).AsTask();
 
-    // Lookup by unique-indexed column — also fast.
+    // Lookup by unique-indexed column: also fast.
     public static Task<Customer?> FindByEmailAsync(ShopDb db, string email, CancellationToken ct) =>
         db.Customers.FirstOrDefaultAsync(c => c.Email == email, ct);
 
-    // Cascade-delete demo — deleting a customer also deletes their orders due to the FK setup.
+    // Cascade-delete demo: deleting a customer also deletes their orders due to the FK setup.
     public static async Task<int> DeleteCustomerAsync(ShopDb db, int customerId, CancellationToken ct)
     {
         var c = await db.Customers.FindAsync(new object?[] { customerId }, ct);

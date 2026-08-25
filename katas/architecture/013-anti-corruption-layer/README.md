@@ -1,6 +1,6 @@
 ---
 id: architecture/013-anti-corruption-layer
-title: "Anti-Corruption Layer — keep the legacy model from infecting the new one"
+title: "Anti-Corruption Layer: keep the legacy model from infecting the new one"
 topic: architecture
 subtopic: legacy
 difficulty: senior
@@ -47,12 +47,12 @@ public class CustomerAcl
 
 ### What "corruption" means here
 
-A legacy system has its own model — schema, naming, conventions, types. If you let that model leak into your new code, your new code:
+A legacy system has its own model: schema, naming, conventions, types. If you let that model leak into your new code, your new code:
 
 - **Inherits the cryptic names** (`CUST_ID`, `FNAME`).
 - **Inherits the bad types** (date as a string, boolean as `Y`/`N`).
 - **Inherits the tangled rules** (status codes meaningful only to old documentation).
-- **Cannot evolve independently** — every legacy quirk becomes a bug surface.
+- **Cannot evolve independently.** Every legacy quirk becomes a bug surface.
 
 That's the "corruption". An **Anti-Corruption Layer** is a translation boundary: legacy concepts stop here; the modern code uses clean, deliberate types.
 
@@ -114,7 +114,7 @@ The ACL absorbs these too. It's an opportunity to **fix systemic issues at the b
 
 ### Multiple ACLs for multiple integrations
 
-If you integrate with three legacy systems (mainframe, old CRM, vendor billing), each gets its own ACL. Don't unify them — the legacy systems have different shapes, different evolution rates, different teams. Translating each independently keeps the boundaries clean.
+If you integrate with three legacy systems (mainframe, old CRM, vendor billing), each gets its own ACL. Don't unify them: the legacy systems have different shapes, different evolution rates, different teams. Translating each independently keeps the boundaries clean.
 
 ### ACL as the only place dependency on legacy lives
 
@@ -135,11 +135,11 @@ In Domain-Driven Design, an ACL sits at the **context boundary**. Each bounded c
 
 ### Lifetime of an ACL
 
-ACLs are usually **permanent**. Some teams plan to remove them once legacy is retired — but legacy rarely fully retires. The ACL becomes part of the production architecture.
+ACLs are usually **permanent**. Some teams plan to remove them once legacy is retired, but legacy rarely fully retires. The ACL becomes part of the production architecture.
 
 If legacy IS being phased out (Strangler Fig in progress), the ACL shrinks naturally as fewer routes flow through legacy. When the last legacy table is dropped, the ACL goes with it.
 
-### Performance — translation is cheap
+### Performance: translation is cheap
 
 For a record-at-a-time translation, the ACL adds microseconds. For bulk operations (loading 100k legacy records), batch the translation:
 
@@ -167,32 +167,36 @@ The kata's tests cover both. For ACLs against real legacy systems, also include 
 
 ## Tradeoffs
 
-- **ACL is permanent in most legacy integrations** — accept it.
-- **One ACL per legacy system** — don't unify them.
-- **Bidirectional** when both reads and writes go through.
-- **Catch and fix systemic issues at the boundary** — value objects, type cleanup, status normalisation.
-- **No legacy types outside the ACL** — search the codebase to verify.
+The ACL buys independence and charges you translation code plus a round-trip test suite. That trade pays whenever the legacy model would otherwise set the vocabulary of the new system: dates as strings, booleans as `Y`/`N`, status codes documented in a binder nobody can find. Once `LegacyCustomerRecord` reaches a controller, every future change to the modern domain has to be negotiated against a schema you do not own.
+
+The verification is mechanical, which is what makes the boundary real rather than aspirational. Search the codebase for the legacy type. It should appear in the ACL and the ACL's tests, nowhere else. Any other hit is corruption that already leaked, and pushing it back out today costs far less than after three services depend on it.
+
+Bidirectional translation roughly doubles the work and is not always needed. A read-only integration needs one direction, and building the write side speculatively leaves you maintaining a mapping nothing exercises. Once writes do flow back, round-trip identity becomes the property worth testing, because a `FullName` that splits into the wrong `FNAME` and `LNAME` corrupts the system you built the layer to protect yourself from.
+
+One ACL per legacy system feels wasteful and is not. Three integrations give you three sets of translation code with mappings that look similar, and unifying them couples three systems that evolve at different rates under different teams. A change to the vendor billing format should not force a regression pass over the mainframe path.
+
+The cost that surprises teams is permanence. An ACL gets written as a transitional measure and usually outlives the transition, because legacy rarely fully retires. Budget for it as production code with owners and tests, not as scaffolding. The exception is a Strangler Fig that actually completes, where the ACL shrinks route by route and leaves with the last legacy table.
 
 ## Alternatives
 
-1. **Direct integration** — accept legacy types in your code. Fast to start, painful to evolve.
-2. **Database view layer** — translation in SQL views instead of code. Works for read-only; write-back is harder.
-3. **API gateway translation** — central translation outside the service. Useful when many services consume the same legacy.
-4. **Full rewrite** — replace legacy. Big-bang risk; rarely the right answer first.
+1. **Direct integration.** Accept legacy types in your code. Fast to start, painful to evolve.
+2. **Database view layer.** Translation in SQL views instead of code. Works for read-only; write-back is harder.
+3. **API gateway translation.** Central translation outside the service. Useful when many services consume the same legacy.
+4. **Full rewrite.** Replace legacy. Big-bang risk; rarely the right answer first.
 
 ## Follow-up Questions
 
-- Legacy adds a new status code. Where does the change land? (ACL — extend the mapping.)
-- The modern code splits `FullName` into `FirstName` + `LastName`. Does the ACL care? (Yes — translation back to `FNAME`/`LNAME` changes; tests cover.)
-- Two services consume the same legacy customer data. Do they share an ACL? (No — each service's ACL is local; they may evolve differently.)
-- The ACL has a bug — wrong status mapping. Where does the fix live? (One file — that's the ACL's value.)
+- Legacy adds a new status code. Where does the change land? (ACL, extend the mapping.)
+- The modern code splits `FullName` into `FirstName` + `LastName`. Does the ACL care? (Yes, translation back to `FNAME`/`LNAME` changes; tests cover.)
+- Two services consume the same legacy customer data. Do they share an ACL? (No, each service's ACL is local; they may evolve differently.)
+- The ACL has a bug: wrong status mapping. Where does the fix live? (One file, that's the ACL's value.)
 - For 1M-record bulk imports, is per-record translation fast enough?
 
 ## Common Mistakes
 
-- **Legacy types leak into services / controllers** — corruption complete.
-- **One mega-ACL for multiple legacy systems** — translation boundaries blur.
-- **Skipping reverse translation** — write paths break.
-- **No round-trip tests** — translation drift goes unnoticed.
-- **ACL as the place to put business logic** — keep it pure translation; logic lives in the modern domain.
-- **Treating ACL as temporary** — usually it's permanent.
+- **Legacy types leak into services / controllers.** Corruption complete.
+- **One mega-ACL for multiple legacy systems.** Translation boundaries blur.
+- **Skipping reverse translation.** Write paths break.
+- **No round-trip tests.** Translation drift goes unnoticed.
+- **ACL as the place to put business logic.** Keep it pure translation; logic lives in the modern domain.
+- **Treating ACL as temporary.** Usually it's permanent.

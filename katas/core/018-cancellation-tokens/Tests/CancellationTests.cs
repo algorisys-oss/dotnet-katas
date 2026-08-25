@@ -17,7 +17,7 @@ public class CancellationTests
     public async Task Method_ignoring_token_runs_to_completion_even_after_cancel()
     {
         using var cts = new CancellationTokenSource();
-        cts.Cancel();   // already cancelled — but this method ignores it
+        cts.Cancel();   // already cancelled, but this method ignores it
         var result = await Cancellation.SlowSumAsyncIgnoringToken(new[] { 1, 2, 3 }, cts.Token);
         Assert.Equal(6, result);
     }

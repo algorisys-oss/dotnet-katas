@@ -1,6 +1,6 @@
 namespace Solution;
 
-// Encapsulation — internal state stays internal, validated through methods.
+// Encapsulation: internal state stays internal, validated through methods.
 public class BankAccount
 {
     private decimal _balance;     // private field, not exposed directly
@@ -30,7 +30,7 @@ public class BankAccount
     }
 }
 
-// Inheritance — base behaviour reused, derived adds specifics.
+// Inheritance: base behaviour reused, derived adds specifics.
 public abstract class Employee
 {
     public string Name { get; }
@@ -68,14 +68,14 @@ public class Contractor : Employee
     public override string Designation() => "Contractor";
 }
 
-// Polymorphism — call the same method on different types, dispatch picks the right one.
+// Polymorphism: call the same method on different types, dispatch picks the right one.
 public static class Payroll
 {
     public static decimal TotalPay(IEnumerable<Employee> staff) =>
         staff.Sum(e => e.CalculateMonthlyPay());
 }
 
-// Abstraction via interface — capability without inheritance.
+// Abstraction via interface: capability without inheritance.
 public interface IPaymentMethod
 {
     bool Charge(decimal amount);
@@ -95,7 +95,7 @@ public class CardPayment : IPaymentMethod
     public bool Charge(decimal amount) => amount > 0;
 }
 
-// Inheritance vs Interface — pick interface when types are unrelated but share a capability.
+// Inheritance vs Interface: pick interface when types are unrelated but share a capability.
 public class Order
 {
     public bool Pay(decimal total, IPaymentMethod method) => method.Charge(total);

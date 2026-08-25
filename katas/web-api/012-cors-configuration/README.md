@@ -1,6 +1,6 @@
 ---
 id: web-api/012-cors-configuration
-title: "Configure CORS in ASP.NET Core — without accidentally opening it to the world"
+title: "Configure CORS in ASP.NET Core: without accidentally opening it to the world"
 topic: web-api
 subtopic: security
 difficulty: mid
@@ -97,8 +97,8 @@ ASP.NET Core's CORS middleware handles preflight automatically when you've regis
 ### `WithOrigins` vs `AllowAnyOrigin`
 
 ```csharp
-.WithOrigins("https://app.example.com")        // explicit allowlist — preferred
-.AllowAnyOrigin()                                // wildcard — wide open
+.WithOrigins("https://app.example.com")        // explicit allowlist: preferred
+.AllowAnyOrigin()                                // wildcard: wide open
 ```
 
 `AllowAnyOrigin` echoes back `Access-Control-Allow-Origin: *`. Nothing wrong with it for purely public read endpoints (open data, marketing site analytics). Dangerous when the endpoint has any authenticated state.
@@ -116,7 +116,7 @@ fetch('https://api.example.com/me', { credentials: 'include' })
 1. Echo the **specific** origin in `Access-Control-Allow-Origin` (not `*`).
 2. Set `Access-Control-Allow-Credentials: true`.
 
-So **`AllowAnyOrigin` + `AllowCredentials` is a contradiction** — ASP.NET Core throws at startup. You must use `WithOrigins(...)` or `SetIsOriginAllowed(predicate)`.
+So **`AllowAnyOrigin` + `AllowCredentials` is a contradiction**: ASP.NET Core throws at startup. You must use `WithOrigins(...)` or `SetIsOriginAllowed(predicate)`.
 
 ```csharp
 // Allow any subdomain of example.com
@@ -136,7 +136,7 @@ If the SPA only ever calls `GET`/`POST` and sends `Content-Type` and `Authorizat
 
 Tighter than `AllowAnyHeader/AllowAnyMethod`. Defends against CSRF-adjacent attacks where a malicious origin tries to invoke `PUT` / `DELETE` you didn't intend to expose.
 
-### Middleware order — `UseCors` placement matters
+### Middleware order: `UseCors` placement matters
 
 ```csharp
 app.UseRouting();
@@ -150,7 +150,7 @@ CORS must run **after** `UseRouting` (so the matched endpoint's policy is known)
 
 A common bug: putting `UseCors` after `UseAuthorization`. Preflight `OPTIONS` requests then get rejected as "401 Unauthorized" because they don't carry credentials, and the browser blocks the actual request.
 
-### Per-endpoint policies — `RequireCors` and `[EnableCors]`
+### Per-endpoint policies: `RequireCors` and `[EnableCors]`
 
 Map a specific policy to specific endpoints:
 
@@ -163,7 +163,7 @@ For controllers: `[EnableCors("AllowFrontend")]` on the action or class. `[Disab
 
 ### What CORS does NOT protect
 
-- **Server-to-server calls.** CORS is a browser concept. `curl`, Postman, server backends, mobile apps — none of them enforce CORS.
+- **Server-to-server calls.** CORS is a browser concept. `curl`, Postman, server backends, mobile apps: none of them enforce CORS.
 - **CSRF.** CORS isn't a CSRF defence; same-origin browsers can still POST cookies via forms. Use anti-forgery tokens.
 - **Authorization.** Allowing an origin doesn't grant the user permission. Auth still gates the actual operation.
 
@@ -188,15 +188,15 @@ Origins from config (`appsettings.Production.json`), preflight cached 30 minutes
 - **Explicit origins beat wildcards** for any authenticated endpoint.
 - **Per-endpoint policies** add flexibility but increase complexity. Default policy + a few overrides is usually right.
 - **Wildcards are fine for fully-public read endpoints** (RSS feeds, marketing data).
-- **Set `Access-Control-Max-Age`** to reduce preflight chatter — but not too long (changes propagate slowly).
+- **Set `Access-Control-Max-Age`** to reduce preflight chatter, but not too long (changes propagate slowly).
 - **Don't rely on CORS for security.** It's a defence-in-depth layer, not the boundary.
 
 ## Alternatives
 
-1. **API Gateway / Reverse Proxy** (Cloudflare, Azure Front Door, Kong) — configure CORS at the edge. Right when the same policy applies to many backends.
-2. **`Same-Origin` deployment** — host the SPA and API on the same origin. CORS becomes irrelevant. Common pattern for monolithic Blazor / Razor Pages apps.
-3. **`SameSite=Strict` cookies** — limits cross-origin cookie transmission. Complementary to CORS.
-4. **Anti-forgery tokens** — defends against CSRF; complementary, not a substitute.
+1. **API Gateway / Reverse Proxy** (Cloudflare, Azure Front Door, Kong): configure CORS at the edge. Right when the same policy applies to many backends.
+2. **`Same-Origin` deployment.** Host the SPA and API on the same origin. CORS becomes irrelevant. Common pattern for monolithic Blazor / Razor Pages apps.
+3. **`SameSite=Strict` cookies.** Limits cross-origin cookie transmission. Complementary to CORS.
+4. **Anti-forgery tokens.** Defends against CSRF; complementary, not a substitute.
 
 ## Follow-up Questions
 
@@ -208,9 +208,9 @@ Origins from config (`appsettings.Production.json`), preflight cached 30 minutes
 
 ## Common Mistakes
 
-- `AllowAnyOrigin().AllowCredentials()` — startup crash; can't combine.
-- `app.UseCors()` placed after `UseAuthorization` — preflight 401s.
-- Forgetting to map a policy on routes — middleware does nothing.
-- Wildcards on authenticated endpoints — opens to any malicious site.
-- Missing `Access-Control-Max-Age` — every action sends a preflight; chatty.
-- Confusing CORS with CSRF — they solve different problems.
+- `AllowAnyOrigin().AllowCredentials()`: startup crash; can't combine.
+- `app.UseCors()` placed after `UseAuthorization`: preflight 401s.
+- Forgetting to map a policy on routes: middleware does nothing.
+- Wildcards on authenticated endpoints: opens to any malicious site.
+- Missing `Access-Control-Max-Age`: every action sends a preflight; chatty.
+- Confusing CORS with CSRF: they solve different problems.

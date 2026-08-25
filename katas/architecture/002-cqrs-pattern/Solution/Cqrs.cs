@@ -1,9 +1,9 @@
 namespace Solution;
 
-// COMMAND — represents an intention to change state. Returns void or just an Id.
+// COMMAND: represents an intention to change state. Returns void or just an Id.
 public sealed record PlaceOrderCommand(int CustomerId, IReadOnlyList<(string Sku, int Qty, decimal Price)> Items);
 
-// QUERY — asks for data. Read-only. Never mutates.
+// QUERY: asks for data. Read-only. Never mutates.
 public sealed record GetOrderSummaryQuery(int OrderId);
 
 public sealed record OrderSummaryView(int OrderId, string CustomerName, decimal Total, int ItemCount);
@@ -18,7 +18,7 @@ public interface IQueryHandler<TQuery, TResult>
     Task<TResult?> HandleAsync(TQuery query, CancellationToken ct);
 }
 
-// Write side — runs the domain logic, emits an Id.
+// Write side: runs the domain logic, emits an Id.
 public class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, int>
 {
     private readonly IOrderWriteStore _store;
@@ -32,7 +32,7 @@ public class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, int>
     }
 }
 
-// Read side — different store, different shape, optimised for the view.
+// Read side: different store, different shape, optimised for the view.
 public class OrderSummaryHandler : IQueryHandler<GetOrderSummaryQuery, OrderSummaryView>
 {
     private readonly IOrderReadStore _readStore;
@@ -42,7 +42,7 @@ public class OrderSummaryHandler : IQueryHandler<GetOrderSummaryQuery, OrderSumm
         _readStore.LoadSummaryAsync(q.OrderId, ct);
 }
 
-// Storage abstractions — note the read and write sides have completely different shapes.
+// Storage abstractions: note the read and write sides have completely different shapes.
 public interface IOrderWriteStore
 {
     Task<int> SaveOrderAsync(int customerId, IReadOnlyList<(string Sku, int Qty, decimal Price)> items, decimal total, CancellationToken ct);

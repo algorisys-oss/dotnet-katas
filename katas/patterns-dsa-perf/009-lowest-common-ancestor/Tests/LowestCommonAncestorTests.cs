@@ -52,7 +52,7 @@ public class LowestCommonAncestorTests
     [Fact]
     public void Binary_tree_lca_works_when_BST_property_does_not_hold()
     {
-        // Not a BST — values are arbitrary.
+        // Not a BST: values are arbitrary.
         var p = N(7);
         var q = N(4);
         var root = N(3,

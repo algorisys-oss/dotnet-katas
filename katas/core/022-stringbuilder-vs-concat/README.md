@@ -1,6 +1,6 @@
 ---
 id: core/022-stringbuilder-vs-concat
-title: "StringBuilder vs string concatenation — when each one is right"
+title: "StringBuilder vs string concatenation: when each one is right"
 topic: core
 subtopic: strings
 difficulty: junior
@@ -28,12 +28,12 @@ Then prove the allocation difference with a real measurement, and answer "should
 - How many concatenations? Two or three is fine; thousands isn't.
 - Is the size known? Pre-sizing the StringBuilder avoids reallocations.
 - Will the result be very large (> 85,000 bytes)? That lands on the LOH; affects perf even with StringBuilder.
-- Are we on .NET 6+? Compiler optimisations changed the landscape — most "obvious" small concatenations are already optimal.
+- Are we on .NET 6+? Compiler optimisations changed the landscape: most "obvious" small concatenations are already optimal.
 
 ## Solution
 
 ```csharp
-// BAD — quadratic work and N intermediate strings.
+// BAD: quadratic work and N intermediate strings.
 public static string ConcatLoop(IEnumerable<string[]> rows)
 {
     string result = "";
@@ -45,7 +45,7 @@ public static string ConcatLoop(IEnumerable<string[]> rows)
     return result;
 }
 
-// GOOD — one growing buffer; one final string allocation.
+// GOOD: one growing buffer; one final string allocation.
 public static string StringBuilderLoop(IEnumerable<string[]> rows)
 {
     var sb = new StringBuilder();
@@ -57,7 +57,7 @@ public static string StringBuilderLoop(IEnumerable<string[]> rows)
     return sb.ToString();
 }
 
-// FINE — fixed small count. Compiler emits one string.Concat call.
+// FINE: fixed small count. Compiler emits one string.Concat call.
 public static string ThreeStringsConcat(string a, string b, string c) =>
     a + " " + b + " " + c;
 ```
@@ -83,7 +83,7 @@ Iteration N:  N*L chars allocated this iteration.
 
 Total work is `O(N²)`: each new string copies the entire previous result. For 5000 rows of ~10 chars, that's ~125 million char-copies and ~5000 garbage strings on the heap. Gen-0 GCs fire repeatedly mid-loop.
 
-The kata's `StringBuilder_allocates_dramatically_less_than_concat_loop_for_large_input` test verifies this with `GC.GetAllocatedBytesForCurrentThread()` — concat allocates 3×+ StringBuilder for 2000 rows. The factor grows worse as N grows.
+The kata's `StringBuilder_allocates_dramatically_less_than_concat_loop_for_large_input` test verifies this with `GC.GetAllocatedBytesForCurrentThread()`: concat allocates 3×+ StringBuilder for 2000 rows. The factor grows worse as N grows.
 
 ### Why StringBuilder fixes it
 
@@ -101,7 +101,7 @@ ToString():  one final string allocation that copies the buffer's used portion.
 
 Total work for 5000 rows of 10 chars: log₂(50000/16) ≈ 12 reallocations + one final string. Dramatically less.
 
-### When concat is fine — and the modern compiler
+### When concat is fine, and the modern compiler
 
 For a **small, known number of pieces**, the C# compiler optimises:
 
@@ -109,7 +109,7 @@ For a **small, known number of pieces**, the C# compiler optimises:
 return a + " " + b + " " + c;
 ```
 
-is rewritten by the compiler as `string.Concat(a, " ", b, " ", c)` — a single call with a single allocation. Equivalent to what you'd write with `StringBuilder` plus a final `ToString`. No advantage to using a builder here.
+is rewritten by the compiler as `string.Concat(a, " ", b, " ", c)`: a single call with a single allocation. Equivalent to what you'd write with `StringBuilder` plus a final `ToString`. No advantage to using a builder here.
 
 Same for interpolated strings (.NET 6+):
 
@@ -119,7 +119,7 @@ $"User {user} placed order {orderId}"
 
 becomes a `DefaultInterpolatedStringHandler` chain that builds directly into a stackalloc'd buffer for short cases, or pooled char arrays for longer ones. Highly optimised.
 
-The "always use StringBuilder" advice is **outdated** — it was for early .NET Framework when these compiler optimisations didn't exist. In modern .NET:
+The "always use StringBuilder" advice is **outdated**; it was for early .NET Framework when these compiler optimisations didn't exist. In modern .NET:
 
 - **Fixed, small (≤ ~5 pieces)**: use concat or interpolation.
 - **In a loop / unbounded count**: use `StringBuilder`.
@@ -133,7 +133,7 @@ var sb = new StringBuilder(capacity: approxBytes);
 
 If you know roughly how big the result will be (e.g., 1000 rows × 50 chars = 50k), pass `capacity` to skip the doubling sequence. One allocation up front, no reallocation mid-loop.
 
-Don't pass too much — over-sizing wastes memory. Don't agonise; getting within 2× is fine.
+Don't pass too much: over-sizing wastes memory. Don't agonise; getting within 2× is fine.
 
 ### `StringBuilder.AppendJoin` for delimited writes
 
@@ -164,19 +164,19 @@ For very large output (CSV/JSON exports), use `Utf8JsonWriter` or write directly
 
 - **StringBuilder pays its overhead beyond ~3-5 concatenations.** Below that, plain concat is faster.
 - **Pre-sizing helps** when the output size is known. Don't bother if you have no idea.
-- **For streaming destinations**, neither concat nor StringBuilder is the right answer — write directly to the stream.
+- **For streaming destinations**, neither concat nor StringBuilder is the right answer: write directly to the stream.
 - **Don't over-engineer.** `$"hello {name}"` is fine; nobody needs `StringBuilder` for an interpolated greeting.
 
 ## Alternatives
 
-1. **`string.Join(",", parts)`** — when you have an `IEnumerable<string>` and want a single delimited result. Compiler optimises this internally.
-2. **`string.Create<TState>(int length, TState state, SpanAction<char, TState>)`** — write directly into a new string's backing storage. Ultimate zero-extra-copy. Niche.
-3. **`Utf8JsonWriter` / `PipeWriter`** — for streaming structured output. Skip strings entirely.
-4. **`DefaultInterpolatedStringHandler`** (.NET 6+) — what `$""` compiles to. Use directly only for very specific stack-allocation goals.
+1. **`string.Join(",", parts)`**: when you have an `IEnumerable<string>` and want a single delimited result. Compiler optimises this internally.
+2. **`string.Create<TState>(int length, TState state, SpanAction<char, TState>)`**: write directly into a new string's backing storage. Ultimate zero-extra-copy. Niche.
+3. **`Utf8JsonWriter` / `PipeWriter`**: for streaming structured output. Skip strings entirely.
+4. **`DefaultInterpolatedStringHandler`** (.NET 6+): what `$""` compiles to. Use directly only for very specific stack-allocation goals.
 
 ## Follow-up Questions
 
-- For three concatenations, does the compiler really emit one `string.Concat` call? (Yes — verify with `sharplab.io`.)
+- For three concatenations, does the compiler really emit one `string.Concat` call? (Yes, verify with `sharplab.io`.)
 - Why is `StringBuilder` not thread-safe? When does this matter?
 - A loop concatenates inside a `try/catch` that runs once. Is concat or StringBuilder better?
 - What's the difference between `StringBuilder.ToString()` and `StringBuilder.ToString(start, length)`?
@@ -184,8 +184,8 @@ For very large output (CSV/JSON exports), use `Utf8JsonWriter` or write directly
 
 ## Common Mistakes
 
-- Using `+=` in a loop "because the compiler optimises everything now" — it doesn't, and the allocations show up in production memory profiles.
-- Reaching for `StringBuilder` for two-string concatenations — overhead, no benefit.
+- Using `+=` in a loop "because the compiler optimises everything now"; it doesn't, and the allocations show up in production memory profiles.
+- Reaching for `StringBuilder` for two-string concatenations: overhead, no benefit.
 - Forgetting `ToString()` and trying to use a `StringBuilder` instance where a `string` is required.
-- Building a multi-MB string when the destination is a `Stream` — skip the intermediate string.
-- Pre-sizing the `StringBuilder` to a tiny capacity then appending megabytes — defeats the optimisation.
+- Building a multi-MB string when the destination is a `Stream`: skip the intermediate string.
+- Pre-sizing the `StringBuilder` to a tiny capacity then appending megabytes: defeats the optimisation.

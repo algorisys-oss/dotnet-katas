@@ -1,6 +1,6 @@
 ---
 id: architecture/007-zero-trust-architecture
-title: "Zero Trust — never trust the network, verify every call"
+title: "Zero Trust: never trust the network, verify every call"
 topic: architecture
 subtopic: security
 difficulty: senior
@@ -19,14 +19,14 @@ The traditional model: a firewall around the perimeter; everything inside is tru
 
 1. **Authenticates** every request (validates a token, no exceptions for "internal calls").
 2. **Authorises** based on policy (role + resource).
-3. **Audits** every decision — allow or deny — for compliance and forensics.
+3. **Audits** every decision, allow or deny, for compliance and forensics.
 
 ## Clarifying Questions
 
-- What's the identity provider — corporate IdP (Entra/Okta), in-house, JWT only?
+- What's the identity provider: corporate IdP (Entra/Okta), in-house, JWT only?
 - Are we protecting just app-to-app calls, or also user-to-app?
 - Is the network "trusted" in any sense (private VPC, dedicated link)? In strict ZT, no.
-- What's the scope — one service or platform-wide?
+- What's the scope: one service or platform-wide?
 
 ## Solution
 
@@ -68,7 +68,7 @@ Internet
 [ App A ] ←→ [ App B ] ←→ [ DB ]
 ```
 
-Once a request crosses the firewall, internal calls are treated as trusted. Service A calls service B directly — no auth check. The DB accepts any connection from inside the VPC.
+Once a request crosses the firewall, internal calls are treated as trusted. Service A calls service B directly: no auth check. The DB accepts any connection from inside the VPC.
 
 This worked when:
 
@@ -94,16 +94,16 @@ Three principles:
 
 The kata's gateway encodes principle 1: every call goes through `Execute`, every call validates the token. There's no path where internal callers skip the check.
 
-### Token validation — the right checks
+### Token validation: the right checks
 
 Real JWT validation (the kata uses a stub) checks **all** of:
 
-- **Signature** — was the token signed by a trusted issuer?
-- **Issuer** (`iss`) — does the issuer match what we expect?
-- **Audience** (`aud`) — is this token meant for *this* service?
-- **Expiry** (`exp`) — is the token still valid?
-- **Not-before** (`nbf`) — is the token already active?
-- **Token revocation** — has it been blacklisted? (For long-lived tokens.)
+- **Signature.** Was the token signed by a trusted issuer?
+- **Issuer** (`iss`): does the issuer match what we expect?
+- **Audience** (`aud`): is this token meant for *this* service?
+- **Expiry** (`exp`): is the token still valid?
+- **Not-before** (`nbf`): is the token already active?
+- **Token revocation.** Has it been blacklisted? (For long-lived tokens.)
 
 Skip any one and you have a hole. The kata's `Wrong_issuer_is_rejected` and `Expired_token_is_denied` tests cover two of these.
 
@@ -125,27 +125,27 @@ services.AddAuthentication("Bearer")
     });
 ```
 
-### Service-to-service auth — workload identity
+### Service-to-service auth: workload identity
 
 For inter-service calls, services must have identities too. Patterns:
 
-- **mTLS** — every service has a certificate; both sides verify each other on every connection. Common in service meshes (Linkerd, Istio).
-- **Workload identity** (Azure Managed Identity, AWS IAM roles for service accounts) — short-lived tokens issued to the service automatically.
-- **Client credential JWT** — service A authenticates to a token endpoint, gets a token, presents it to service B.
+- **mTLS.** Every service has a certificate; both sides verify each other on every connection. Common in service meshes (Linkerd, Istio).
+- **Workload identity** (Azure Managed Identity, AWS IAM roles for service accounts): short-lived tokens issued to the service automatically.
+- **Client credential JWT.** Service A authenticates to a token endpoint, gets a token, presents it to service B.
 
 What you should **not** do:
 - API keys in environment variables that never rotate.
 - Shared secrets stored in plaintext config.
 - IP allowlists as the only check.
 
-### Authorisation — every action gated
+### Authorisation: every action gated
 
 Authentication answers "who are you?". Authorisation answers "are you allowed to do *this*?". They're different.
 
 ```csharp
 // Authentication: token validates → principal "alex" with role "viewer".
-// Authorisation: GET /orders/42 requires role "viewer" on resource "orders" — allowed.
-//                DELETE /orders/42 requires role "admin" — denied.
+// Authorisation: GET /orders/42 requires role "viewer" on resource "orders": allowed.
+//                DELETE /orders/42 requires role "admin": denied.
 ```
 
 The check happens **per request**, not once at login. An admin who's been demoted should lose access immediately, not when their token expires.
@@ -164,9 +164,9 @@ services.AddAuthorization(o =>
 
 For finer-grained authorisation (per-record, attribute-based), use `IAuthorizationHandler` with `AuthorizationHandlerContext` to inspect resource state.
 
-### Audit — log every decision
+### Audit: log every decision
 
-Compliance, forensics, debugging — all need a trail of "who did what, when, was it allowed":
+Compliance, forensics, debugging: all need a trail of "who did what, when, was it allowed":
 
 ```csharp
 _audit.Record(new AuditEntry(DateTimeOffset.UtcNow, principal.UserId, resource, true));
@@ -248,10 +248,10 @@ Each step is months of work. Most enterprise teams adopt it incrementally over 1
 
 ## Alternatives
 
-1. **Perimeter security** — fewer moving parts, but one breach owns everything.
-2. **Service mesh** (Istio, Linkerd) — implements ZT primitives at the network layer; less app-side work.
-3. **Cloud IAM** (AWS IAM, Azure RBAC) — service-to-service auth via cloud identities. Works for managed services; harder for custom apps.
-4. **Mutual TLS only** — strong identity but no per-action authorisation.
+1. **Perimeter security.** Fewer moving parts, but one breach owns everything.
+2. **Service mesh** (Istio, Linkerd): implements ZT primitives at the network layer; less app-side work.
+3. **Cloud IAM** (AWS IAM, Azure RBAC): service-to-service auth via cloud identities. Works for managed services; harder for custom apps.
+4. **Mutual TLS only.** Strong identity but no per-action authorisation.
 
 ## Follow-up Questions
 
@@ -263,9 +263,9 @@ Each step is months of work. Most enterprise teams adopt it incrementally over 1
 
 ## Common Mistakes
 
-- **Internal calls bypass auth** "because they're inside the firewall" — the perimeter model in disguise.
-- **Long-lived static tokens** — defeat the "verify per request" intent.
-- **Audit log not separated** — same DB, same risk.
-- **No revocation mechanism** — a compromised token is valid until expiry.
-- **Authorization at login only** — role changes don't take effect.
-- **mTLS without authorization** — proves identity, doesn't constrain action.
+- **Internal calls bypass auth** "because they're inside the firewall": the perimeter model in disguise.
+- **Long-lived static tokens.** Defeat the "verify per request" intent.
+- **Audit log not separated.** Same DB, same risk.
+- **No revocation mechanism.** A compromised token is valid until expiry.
+- **Authorization at login only.** Role changes don't take effect.
+- **mTLS without authorization.** Proves identity, doesn't constrain action.

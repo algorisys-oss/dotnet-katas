@@ -29,7 +29,7 @@ public class NewBackend : IBackend
     }
 }
 
-// The strangler facade — routes to legacy or new based on configurable rules.
+// The strangler facade: routes to legacy or new based on configurable rules.
 // Migration progresses by changing rules without touching consumers.
 public class StranglerRouter
 {
@@ -81,7 +81,7 @@ public class StranglerRouter
         }
         catch (Exception ex)
         {
-            // New backend failed — legacy still serves the user. Log + alert.
+            // New backend failed: legacy still serves the user. Log + alert.
             ErrorLog.Add((path, ex.Message));
         }
 

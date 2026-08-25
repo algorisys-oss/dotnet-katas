@@ -44,11 +44,11 @@ public class OutboxTests
         var relay = new OutboxRelay(db, pub);
         await relay.ProcessOnceAsync(default);
 
-        // Message still pending — retry next round.
+        // Message still pending: retry next round.
         Assert.Single(db.ReadPending(100));
         Assert.Equal(1, db.Outbox.Single().RetryCount);
 
-        // Second attempt — publisher recovers.
+        // Second attempt: publisher recovers.
         pub.FailUntilAttempt = 0;
         await relay.ProcessOnceAsync(default);
         Assert.Empty(db.ReadPending(100));
@@ -84,7 +84,7 @@ public class OutboxTests
         var relay = new OutboxRelay(db, pub);
 
         // First attempt: publisher CRASHES after sending but before we mark processed.
-        // (Simulated by transient failure — same observable outcome.)
+        // (Simulated by transient failure: same observable outcome.)
         await relay.ProcessOnceAsync(default);
 
         // Second attempt re-publishes the same message → consumer must dedupe.

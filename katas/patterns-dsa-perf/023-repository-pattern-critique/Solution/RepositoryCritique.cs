@@ -16,7 +16,7 @@ public class OrderDb : DbContext
     public DbSet<Order> Orders => Set<Order>();
 }
 
-// THE ANTI-PATTERN — generic repository over EF Core.
+// THE ANTI-PATTERN: generic repository over EF Core.
 // Hides EF behind a thin layer that adds nothing and removes everything useful.
 public interface IGenericRepository<T> where T : class
 {
@@ -34,7 +34,7 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
     public async Task<T?> GetByIdAsync(int id, CancellationToken ct) =>
         await _db.Set<T>().FindAsync(new object?[] { id }, ct);
 
-    // Returns IEnumerable<T> — caller can no longer compose query before it hits DB.
+    // Returns IEnumerable<T>: caller can no longer compose query before it hits DB.
     public async Task<IEnumerable<T>> GetAllAsync(CancellationToken ct) =>
         await _db.Set<T>().ToListAsync(ct);
 
@@ -45,7 +45,7 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
         await _db.SaveChangesAsync(ct);
 }
 
-// THE PRAGMATIC PATTERN — query objects / specific methods named after intent.
+// THE PRAGMATIC PATTERN: query objects / specific methods named after intent.
 // Returns IQueryable when composition is needed, IReadOnlyList for materialised reads.
 public interface IOrderQueries
 {
@@ -62,7 +62,7 @@ public class OrderQueries : IOrderQueries
     public async Task<Order?> GetByIdAsync(int id, CancellationToken ct) =>
         await _db.Orders.FindAsync(new object?[] { id }, ct);
 
-    // Specific, named query — caller doesn't need to know LINQ details.
+    // Specific, named query: caller doesn't need to know LINQ details.
     public async Task<IReadOnlyList<Order>> RecentForCustomerAsync(string customer, int limit, CancellationToken ct) =>
         await _db.Orders
             .Where(o => o.Customer == customer)

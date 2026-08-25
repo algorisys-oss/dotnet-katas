@@ -27,7 +27,7 @@ Show how `using` translates to `try/finally` and what happens if you forget to d
 
 ## Clarifying Questions
 
-- Does the resource hold native handles (file, socket, native pointer) — or only managed objects?
+- Does the resource hold native handles (file, socket, native pointer), or only managed objects?
 - Is `Dispose` cheap and safe to call twice? Should be (idempotency).
 - Is async cleanup needed? (`HttpClient`, EF Core `DbContext` 8+ both support `IAsyncDisposable`.)
 - Inheritance involved? Affects whether `Dispose` is virtual.
@@ -35,7 +35,7 @@ Show how `using` translates to `try/finally` and what happens if you forget to d
 ## Solution
 
 ```csharp
-// 1. Managed-only — the common 90 % case.
+// 1. Managed-only: the common 90 % case.
 public class FileLockManaged : IDisposable
 {
     public bool Disposed { get; private set; }
@@ -47,7 +47,7 @@ public class FileLockManaged : IDisposable
     }
 }
 
-// 2. Full pattern with finalizer — only when you hold native handles.
+// 2. Full pattern with finalizer: only when you hold native handles.
 public class FileHandleNative : IDisposable
 {
     public bool Disposed { get; private set; }
@@ -56,7 +56,7 @@ public class FileHandleNative : IDisposable
     {
         if (Disposed) return;
         if (disposing) { /* release managed (other IDisposables) */ }
-        // release unmanaged (native pointers) — runs in BOTH cases
+        // release unmanaged (native pointers): runs in BOTH cases
         Disposed = true;
     }
 
@@ -69,7 +69,7 @@ public class FileHandleNative : IDisposable
     ~FileHandleNative() => Dispose(disposing: false);
 }
 
-// 3. Async — for resources that need awaitable cleanup.
+// 3. Async: for resources that need awaitable cleanup.
 public class AsyncResource : IAsyncDisposable
 {
     public async ValueTask DisposeAsync()
@@ -103,7 +103,7 @@ becomes:
 }
 ```
 
-That's it. `using` is `try/finally` syntactic sugar that guarantees `Dispose` runs whether the body completes normally, throws, or returns early. The kata's `Using_block_disposes_on_exception_too` test proves this — a thrown exception inside the block still triggers Dispose.
+That's it. `using` is `try/finally` syntactic sugar that guarantees `Dispose` runs whether the body completes normally, throws, or returns early. The kata's `Using_block_disposes_on_exception_too` test proves this: a thrown exception inside the block still triggers Dispose.
 
 The `using var f = ...;` form (without braces, .NET 8+) extends the dispose to the end of the enclosing scope.
 
@@ -111,12 +111,12 @@ The `using var f = ...;` form (without braces, .NET 8+) extends the dispose to t
 
 A finalizer (`~ClassName`) runs when the GC is about to collect the object. It exists for **one** purpose: a last-resort cleanup of *unmanaged* resources when the developer forgot to call `Dispose`.
 
-**You need a finalizer only if your class directly owns an unmanaged handle** — a raw pointer, a P/Invoke handle, an OS resource not wrapped in another `IDisposable`. In modern .NET, this is rare — the BCL types (`SafeFileHandle`, `Stream`, `SqlConnection`) already wrap their native bits in `SafeHandle`, which has its own finalizer. So your class can just hold a `SafeFileHandle` and skip the finalizer entirely.
+**You need a finalizer only if your class directly owns an unmanaged handle**: a raw pointer, a P/Invoke handle, an OS resource not wrapped in another `IDisposable`. In modern .NET, this is rare: the BCL types (`SafeFileHandle`, `Stream`, `SqlConnection`) already wrap their native bits in `SafeHandle`, which has its own finalizer. So your class can just hold a `SafeFileHandle` and skip the finalizer entirely.
 
 If you don't have unmanaged resources, **don't write a finalizer**. Finalizers cost:
 
-- An extra GC pass — the finalizer runs on a dedicated thread before the object can be reclaimed, delaying collection by a generation.
-- Subtle ordering issues — finalizers can run on any thread, after the object's other resources are already finalized.
+- An extra GC pass: the finalizer runs on a dedicated thread before the object can be reclaimed, delaying collection by a generation.
+- Subtle ordering issues: finalizers can run on any thread, after the object's other resources are already finalized.
 
 ### Why the `Dispose(bool disposing)` pattern
 
@@ -136,21 +136,21 @@ When the finalizer runs, **other managed objects you reference may already be fi
 
 The `GC.SuppressFinalize(this)` call inside `Dispose` tells the runtime "I cleaned up properly, don't bother running my finalizer". It saves the GC pass.
 
-### `IAsyncDisposable` — when async cleanup matters
+### `IAsyncDisposable`: when async cleanup matters
 
-Some resources need awaitable shutdown — flush a network buffer, close a Redis connection cleanly, commit a transaction. `IDisposable.Dispose` is synchronous; if your cleanup needs `await`, you've got two options:
+Some resources need awaitable shutdown: flush a network buffer, close a Redis connection cleanly, commit a transaction. `IDisposable.Dispose` is synchronous; if your cleanup needs `await`, you've got two options:
 
 ```csharp
-// Bad — blocks the thread:
+// Bad: blocks the thread:
 public void Dispose() { CleanupAsync().GetAwaiter().GetResult(); }
 
-// Good — implement IAsyncDisposable:
+// Good: implement IAsyncDisposable:
 public async ValueTask DisposeAsync() { await CleanupAsync(); }
 ```
 
 Use `await using (var x = ...) { ... }` for async-disposable resources. It compiles to `try/finally` with `await x.DisposeAsync()` in the finally.
 
-`HttpClient`, `EF Core DbContext` (8+), `RedisConnection`, `Stream` (5+) — all support `IAsyncDisposable`.
+`HttpClient`, `EF Core DbContext` (8+), `RedisConnection`, `Stream` (5+): all support `IAsyncDisposable`.
 
 ### What if you forget `using`?
 
@@ -159,11 +159,11 @@ The Dispose method never runs *deterministically*. The object eventually becomes
 - If there's a finalizer → it runs (eventually, on the finalizer thread). Unmanaged resources get freed late.
 - If no finalizer → no cleanup runs. **Connections leak. File handles leak. Memory leaks.**
 
-The kata's `Forgetting_using_does_not_deterministically_dispose` test creates 3 objects without disposing — the dispose count is 0. In production this manifests as "we ran out of database connections after 24 hours of uptime".
+The kata's `Forgetting_using_does_not_deterministically_dispose` test creates 3 objects without disposing: the dispose count is 0. In production this manifests as "we ran out of database connections after 24 hours of uptime".
 
 The pattern: **always wrap `IDisposable`s in `using`**. Static analysers (CA2000) flag missed disposes. Trust them.
 
-### Idempotency — `Dispose` should be safe to call twice
+### Idempotency: `Dispose` should be safe to call twice
 
 The `if (Disposed) return;` early-out is mandatory. Without it, a double-dispose can:
 
@@ -178,14 +178,14 @@ The kata's `Calling_Dispose_twice_is_safe` test enforces this. It's not optional
 - **`SafeHandle` is the modern way to wrap native resources.** It has its own finalizer; you don't need one.
 - **Finalizers run non-deterministically and on the finalizer thread.** Do as little as possible inside them.
 - **`using var` (declaration form) is cleanest** for top-level locals; classic `using (...)` for narrow scopes.
-- **Async dispose adds complexity** — only use when you genuinely need awaitable cleanup.
+- **Async dispose adds complexity.** Only use when you genuinely need awaitable cleanup.
 
 ## Alternatives
 
-1. **`SafeHandle`** — the BCL's pre-built finalizer-aware wrapper for OS handles. Use this instead of writing your own finalizer.
-2. **Reference counting / RAII patterns from C++** — not idiomatic in C#. Stick to `using`.
-3. **`try/finally` directly** — what `using` compiles to. Use only when the resource doesn't implement `IDisposable`.
-4. **`IAsyncDisposable.DisposeAsync` returning `ValueTask`** — synchronous-completion fast path; less allocation than `Task`.
+1. **`SafeHandle`**: the BCL's pre-built finalizer-aware wrapper for OS handles. Use this instead of writing your own finalizer.
+2. **Reference counting / RAII patterns from C++.** Not idiomatic in C#. Stick to `using`.
+3. **`try/finally` directly.** What `using` compiles to. Use only when the resource doesn't implement `IDisposable`.
+4. **`IAsyncDisposable.DisposeAsync` returning `ValueTask`**: synchronous-completion fast path; less allocation than `Task`.
 
 ## Follow-up Questions
 
@@ -193,13 +193,13 @@ The kata's `Calling_Dispose_twice_is_safe` test enforces this. It's not optional
 - Why is `GC.SuppressFinalize(this)` important inside `Dispose`?
 - A finalizer is *only* called if the object becomes unreachable without `Dispose` being called. What happens during `Environment.FailFast` or process kill?
 - Why is `Dispose(false)` (called from finalizer) restricted from touching other managed objects?
-- How do you implement Dispose on a struct? (You don't directly — but `using` works for structs that implement `IDisposable`.)
+- How do you implement Dispose on a struct? (You don't directly, but `using` works for structs that implement `IDisposable`.)
 
 ## Common Mistakes
 
-- Implementing `IDisposable` with a finalizer when you have no native resources — wasteful.
-- Forgetting `GC.SuppressFinalize` — finalizer runs even after explicit Dispose.
-- Touching managed objects from inside the finalizer path — they may already be finalized.
-- Throwing from `Dispose` — turns "cleanup forgot one thing" into "process crashes", swallowing the original exception.
-- Using `using` on a `null` reference — compiles fine, runs fine because `using` checks for null. Common false-alarm in code review.
-- Calling `Dispose` synchronously on async-disposable types like `DbContext` 8+ — works but blocks the thread.
+- Implementing `IDisposable` with a finalizer when you have no native resources: wasteful.
+- Forgetting `GC.SuppressFinalize`: finalizer runs even after explicit Dispose.
+- Touching managed objects from inside the finalizer path; they may already be finalized.
+- Throwing from `Dispose`: turns "cleanup forgot one thing" into "process crashes", swallowing the original exception.
+- Using `using` on a `null` reference: compiles fine, runs fine because `using` checks for null. Common false-alarm in code review.
+- Calling `Dispose` synchronously on async-disposable types like `DbContext` 8+: works but blocks the thread.

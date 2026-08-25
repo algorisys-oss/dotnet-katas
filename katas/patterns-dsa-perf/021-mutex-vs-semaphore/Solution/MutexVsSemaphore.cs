@@ -1,9 +1,9 @@
 namespace Solution;
 
 // Demonstrates the BCL primitives:
-//   Mutex          — cross-process lock (named); kernel-level wait.
-//   SemaphoreSlim  — in-process N-permit gate; supports async wait.
-//   Semaphore      — kernel-level N-permit gate (cross-process when named).
+//   Mutex         : cross-process lock (named); kernel-level wait.
+//   SemaphoreSlim : in-process N-permit gate; supports async wait.
+//   Semaphore     : kernel-level N-permit gate (cross-process when named).
 //
 // 99% of app code wants SemaphoreSlim (1 permit = mutex; N permits = throttle).
 
@@ -41,7 +41,7 @@ public class ConnectionPool
     }
 }
 
-// Mutex example — single-permit lock, supports cross-process via Name.
+// Mutex example: single-permit lock, supports cross-process via Name.
 public static class MutexDemo
 {
     public static bool TryAcquireNamedMutex(string name, TimeSpan wait, out Mutex? mutex)

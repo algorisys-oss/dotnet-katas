@@ -1,6 +1,6 @@
 ---
 id: core/007-async-exceptions
-title: "Why does this async method's exception silently crash the process — and how would await have caught it?"
+title: "Why does this async method's exception silently crash the process, and how would await have caught it?"
 topic: core
 subtopic: async
 difficulty: senior
@@ -79,11 +79,11 @@ A `Task` that faults stores its exception as an `AggregateException` in `Task.Ex
    └──────────┘
 ```
 
-So `await` is sugar that *unwraps and rethrows* `Task.Exception.InnerExceptions[0]` — the original exception type, with its original stack trace, plus a synthetic `--- End of stack trace from previous location ---` boundary.
+So `await` is sugar that *unwraps and rethrows* `Task.Exception.InnerExceptions[0]`: the original exception type, with its original stack trace, plus a synthetic `--- End of stack trace from previous location ---` boundary.
 
 That answers (1): `await` always rethrows the first inner exception in its original type, not the wrapper. The `AggregateException` is preserved on `Task.Exception` for callers who want it.
 
-For (2) — `Task.WhenAll(t1, t2)` returns a single `Task` whose `Exception.InnerExceptions` contains *all* failures from the input tasks. But `await` still unwraps and throws only the first. To inspect all of them, read `task.Exception` directly after catching.
+For (2): `Task.WhenAll(t1, t2)` returns a single `Task` whose `Exception.InnerExceptions` contains *all* failures from the input tasks. But `await` still unwraps and throws only the first. To inspect all of them, read `task.Exception` directly after catching.
 
 ```csharp
 try { await Task.WhenAll(t1, t2); }
@@ -94,7 +94,7 @@ catch
 }
 ```
 
-Better idiom — capture the combined Task once, then either `await` or inspect:
+Better idiom: capture the combined Task once, then either `await` or inspect:
 
 ```csharp
 var both = Task.WhenAll(t1, t2);
@@ -105,7 +105,7 @@ catch
 }
 ```
 
-For (3) — `async void` is the dangerous one. It has no `Task` to park exceptions on. The compiler-generated state machine for `async void` calls into `AsyncVoidMethodBuilder.SetException`, which posts the exception to the *captured `SynchronizationContext`* at the time the method was called — typically the UI dispatcher in WinForms/WPF, or the request-thread sync context in legacy ASP.NET. If there's no sync context (console apps, thread-pool threads, ASP.NET Core), the exception **crashes the process**.
+For (3): `async void` is the dangerous one. It has no `Task` to park exceptions on. The compiler-generated state machine for `async void` calls into `AsyncVoidMethodBuilder.SetException`, which posts the exception to the *captured `SynchronizationContext`* at the time the method was called, typically the UI dispatcher in WinForms/WPF, or the request-thread sync context in legacy ASP.NET. If there's no sync context (console apps, thread-pool threads, ASP.NET Core), the exception **crashes the process**.
 
 ```text
 async void OnClick(...)         async Task OnClick(...)
@@ -133,21 +133,21 @@ async void Button_Click(object s, EventArgs e)
 }
 ```
 
-**Fire-and-forget** has a softer version of the same problem. `_ = SomeAsync();` discards the Task, but the Task still exists — it just has no observer. If it faults, since .NET 4.5 the default behaviour is that the exception is *swallowed* (logged via `TaskScheduler.UnobservedTaskException` event). Pre-4.5 it would crash on next GC. In either case: don't fire-and-forget without a `try/catch` inside the async lambda or a continuation that observes the Task.
+**Fire-and-forget** has a softer version of the same problem. `_ = SomeAsync();` discards the Task, but the Task still exists; it just has no observer. If it faults, since .NET 4.5 the default behaviour is that the exception is *swallowed* (logged via `TaskScheduler.UnobservedTaskException` event). Pre-4.5 it would crash on next GC. In either case: don't fire-and-forget without a `try/catch` inside the async lambda or a continuation that observes the Task.
 
 ## Tradeoffs
 
 - **`await` for the simple path; `Task.Exception` for the diagnostic path.** Most code wants `await`'s single-exception unwrap. Logging code, dashboards, and retry policies want all of them.
-- **`async void` for event handlers only.** Anywhere else it's a bug — exceptions become unrecoverable, the method can't be `await`ed, and it can't return a result.
+- **`async void` for event handlers only.** Anywhere else it's a bug: exceptions become unrecoverable, the method can't be `await`ed, and it can't return a result.
 - **`ConfigureAwait(false)` doesn't change exception semantics**, only the resumption context. See `core/004-configureawait-false`.
 - **Aggregating failures with `WhenAll`** is the right pattern when you want to fail-fast-but-report-all (e.g., parallel HTTP calls). For "first-fail-cancels-rest", combine with `CancellationToken` and pass it into each call.
 
 ## Alternatives
 
-1. **`Task.WhenAny`** — completes when the first task does, succeeded or failed. Does *not* observe the others; you must `await` them too or you risk unobserved exceptions.
-2. **`AggregateException.Flatten()`** — recursively unwraps nested `AggregateException`s (created when a `WhenAll` task itself contains a `WhenAll` result). Important for deeply nested parallel pipelines.
-3. **`Task.ContinueWith(t => log(t.Exception), TaskContinuationOptions.OnlyOnFaulted)`** — pre-async/await pattern. Still works; less readable than `try { await } catch {}`.
-4. **`AsyncContext` from Stephen Cleary's `Nito.AsyncEx`** — single-threaded sync context for console apps that need `async void` semantics safely.
+1. **`Task.WhenAny`**: completes when the first task does, succeeded or failed. Does *not* observe the others; you must `await` them too or you risk unobserved exceptions.
+2. **`AggregateException.Flatten()`**: recursively unwraps nested `AggregateException`s (created when a `WhenAll` task itself contains a `WhenAll` result). Important for deeply nested parallel pipelines.
+3. **`Task.ContinueWith(t => log(t.Exception), TaskContinuationOptions.OnlyOnFaulted)`**: pre-async/await pattern. Still works; less readable than `try { await } catch {}`.
+4. **`AsyncContext` from Stephen Cleary's `Nito.AsyncEx`**: single-threaded sync context for console apps that need `async void` semantics safely.
 
 ## Follow-up Questions
 
@@ -159,7 +159,7 @@ async void Button_Click(object s, EventArgs e)
 
 ## Common Mistakes
 
-- Catching `AggregateException` from `await Task.WhenAll(...)`. `await` already unwrapped — your catch never matches.
+- Catching `AggregateException` from `await Task.WhenAll(...)`. `await` already unwrapped: your catch never matches.
 - Using `async void` outside event handlers because "I don't need a return value". Exceptions become process-crashers.
 - `Task.Run(async () => { await ... })` with no `await` on the outer Task. The exception is parked on a Task no one observes.
 - Calling `.Result` or `.Wait()` from a UI/ASP.NET Framework thread: deadlock, plus exceptions wrap into `AggregateException`.

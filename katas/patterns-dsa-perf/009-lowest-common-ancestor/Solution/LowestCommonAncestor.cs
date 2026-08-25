@@ -10,7 +10,7 @@ public sealed class TreeNode
 
 public static class LowestCommonAncestor
 {
-    // BST version — exploits ordering. O(h) time, O(1) space iterative.
+    // BST version: exploits ordering. O(h) time, O(1) space iterative.
     public static TreeNode? InBst(TreeNode? root, int p, int q)
     {
         var (lo, hi) = p < q ? (p, q) : (q, p);
@@ -24,7 +24,7 @@ public static class LowestCommonAncestor
         return null;
     }
 
-    // General binary tree — works without BST property. O(n) time, O(h) stack.
+    // General binary tree: works without BST property. O(n) time, O(h) stack.
     public static TreeNode? InBinaryTree(TreeNode? root, TreeNode p, TreeNode q)
     {
         if (root is null || root == p || root == q) return root;

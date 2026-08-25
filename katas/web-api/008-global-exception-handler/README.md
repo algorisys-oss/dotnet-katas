@@ -19,7 +19,7 @@ Build one that:
 
 - Catches *any* unhandled exception from controllers / minimal endpoints.
 - Maps known exception types (`ResourceNotFoundException`, `ValidationException`, `UnauthorizedAccessException`) to specific status codes.
-- Maps everything else to **500** with a safe, generic message — never leaking internal detail.
+- Maps everything else to **500** with a safe, generic message: never leaking internal detail.
 - Returns the response in **`application/problem+json`** (RFC 7807) so clients can parse it consistently.
 
 ## Clarifying Questions
@@ -73,7 +73,7 @@ app.UseExceptionHandler();
 
 ## Walkthrough
 
-### Why a *global* handler — and what `try/catch` per controller misses
+### Why a *global* handler, and what `try/catch` per controller misses
 
 Without a global handler:
 
@@ -87,7 +87,7 @@ public async Task<Product> Get(int id)
 }
 ```
 
-You'd repeat this in every action. Worse, you'd forget — and the unhandled exception would either return raw HTML (dev mode) or leak the stack trace to the client (a security issue). A global handler centralises:
+You'd repeat this in every action. Worse, you'd forget, and the unhandled exception would either return raw HTML (dev mode) or leak the stack trace to the client (a security issue). A global handler centralises:
 
 - **Mapping** exception type → HTTP status + body.
 - **Logging** with full context.
@@ -95,7 +95,7 @@ You'd repeat this in every action. Worse, you'd forget — and the unhandled exc
 
 ### `IExceptionHandler` (.NET 8+) vs `UseExceptionHandler` middleware lambda
 
-.NET 8 introduced `IExceptionHandler` — a strongly-typed, DI-friendly interface. Multiple handlers can be registered; the framework calls them in order until one returns `true` (handled). The kata uses this.
+.NET 8 introduced `IExceptionHandler`: a strongly-typed, DI-friendly interface. Multiple handlers can be registered; the framework calls them in order until one returns `true` (handled). The kata uses this.
 
 Pre-.NET 8 you'd write:
 
@@ -145,13 +145,13 @@ The `switch` expression on `exception` is the cleanest way to express the mappin
 exception type    →    (status, problem details)
 ```
 
-Add new arms when new domain exceptions appear. Keep the wildcard arm (`_ =>`) generic — never include `ex.Message` for unknown errors, that's the leak.
+Add new arms when new domain exceptions appear. Keep the wildcard arm (`_ =>`) generic: never include `ex.Message` for unknown errors, that's the leak.
 
 ### What the handler must NOT do
 
 - **Never include the stack trace in the response.** The kata's `Unknown_exception_maps_to_500_with_safe_message` test asserts the internal "boom" message doesn't appear in the body.
 - **Never return raw exception types.** "InvalidOperationException" tells an attacker your stack.
-- **Never rethrow** — the framework already considered the exception unhandled. Rethrowing creates an infinite loop.
+- **Never rethrow.** The framework already considered the exception unhandled. Rethrowing creates an infinite loop.
 
 What it SHOULD do:
 
@@ -165,7 +165,7 @@ problem.Extensions["correlationId"] = correlationId;
 
 ### Order of middleware matters
 
-`UseExceptionHandler` should be **near the top** of the pipeline — earlier than authentication, routing, etc. Anything inside it gets caught; anything before it doesn't.
+`UseExceptionHandler` should be **near the top** of the pipeline: earlier than authentication, routing, etc. Anything inside it gets caught; anything before it doesn't.
 
 ```csharp
 app.UseExceptionHandler();
@@ -181,7 +181,7 @@ If `UseExceptionHandler` was after `UseAuthentication`, an exception from the au
 
 Two styles for validation errors:
 
-**Style 1 — throw `ValidationException` from a service, handler maps to 400.**
+**Style 1: throw `ValidationException` from a service, handler maps to 400.**
 
 ```csharp
 if (!IsValid(req)) throw new ValidationException(errors);
@@ -189,7 +189,7 @@ if (!IsValid(req)) throw new ValidationException(errors);
 
 Pro: validation can happen anywhere in the call chain. Con: throwing has cost.
 
-**Style 2 — return a `ValidationProblemDetails` directly.**
+**Style 2: return a `ValidationProblemDetails` directly.**
 
 ```csharp
 if (!IsValid(req)) return ValidationProblem(modelState);
@@ -201,32 +201,36 @@ Both are common. The kata supports style 1 because it's what the question asks a
 
 ## Tradeoffs
 
-- **`IExceptionHandler` (chain)** — clean, DI-friendly, testable.
-- **`UseExceptionHandler` lambda** — simpler for tiny apps; harder to unit-test.
-- **Generic 500 message** — safer, but support engineers can't help users without a correlation id.
-- **`ProblemDetails` standard** — interoperable but slightly more verbose than custom envelopes.
-- **Multiple handlers** — register specific ones (e.g., `EfCoreExceptionHandler`, `JsonExceptionHandler`) before the catch-all.
+The generic 500 message is a real trade rather than a formality. Anything specific in the body is also available to an attacker: exception type names map your stack, and `ex.Message` leaks connection strings and file paths often enough to matter. Anything you strip is equally unavailable to the support engineer trying to help the user who hit it. A correlation id settles it. Return `TraceIdentifier` in the body, log the full exception under the same id, and the user quotes eight characters that lead straight to the stack trace.
+
+`IExceptionHandler` against the `UseExceptionHandler` lambda is mostly a testability question. The interface takes constructor dependencies, registers in DI, and can be unit-tested by calling `TryHandleAsync` with a fake `HttpContext`. The lambda closes over whatever was in scope at startup and can only be exercised through the pipeline. The chain composes too: register `EfCoreExceptionHandler` ahead of the catch-all and each handler returns `false` to pass the exception along. For a small app the lambda is less ceremony, and that is a legitimate choice.
+
+`ProblemDetails` costs a few more bytes than a hand-rolled error envelope and buys a shape clients already know how to parse. That matters most across teams and languages, where a bespoke `{ "error": "..." }` makes every consumer write its own handling. Verbosity is the whole of the cost.
+
+Pipeline position is load-bearing, not a matter of taste. The handler catches only what is downstream of it, so registering it after `UseAuthentication` lets an exception thrown by authentication itself escape to the default error page. Put it near the top, ahead of everything.
+
+Throwing against returning for validation is the genuine either/or here. Exceptions propagate from any depth without the layers in between knowing anything about them, and they cost real time to throw and catch, which shows up when invalid input is common rather than exceptional. A `Result<T, Error>` return has no throw cost and obliges every intermediate layer to carry the type. A global handler is what makes the throwing style workable; it is not a licence to use exceptions as ordinary control flow.
 
 ## Alternatives
 
-1. **`UseDeveloperExceptionPage`** — full HTML page with stack trace. Use only in development; never in prod.
-2. **Result pattern (no throw)** — return `Result<T, Error>` from services; controllers map to status codes. Different paradigm; common in domain-driven projects.
-3. **Filter attribute** (`[ApiExceptionFilter]`) — older MVC pattern. Still works; `IExceptionHandler` is the modern path.
-4. **gRPC / RPC frameworks** — define error types in proto/contract; serialised consistently across languages.
+1. **`UseDeveloperExceptionPage`**: full HTML page with stack trace. Use only in development; never in prod.
+2. **Result pattern (no throw)**: return `Result<T, Error>` from services; controllers map to status codes. Different paradigm; common in domain-driven projects.
+3. **Filter attribute** (`[ApiExceptionFilter]`): older MVC pattern. Still works; `IExceptionHandler` is the modern path.
+4. **gRPC / RPC frameworks.** Define error types in proto/contract; serialised consistently across languages.
 
 ## Follow-up Questions
 
-- A new exception type is added in a downstream service. Where do you map it — in the new service or the API?
+- A new exception type is added in a downstream service. Where do you map it: in the new service or the API?
 - What happens if `TryHandleAsync` itself throws? (The framework re-raises and tries the next handler; if none, it returns a default 500.)
 - How do you correlate a 500 response with the server-side log entry?
-- An async streaming endpoint (Server-Sent Events) throws midway. Can the handler still rewrite the response? (No — headers already sent. The connection drops.)
+- An async streaming endpoint (Server-Sent Events) throws midway. Can the handler still rewrite the response? (No, headers already sent. The connection drops.)
 - Should validation errors come from this handler, or from `[ApiController]`'s built-in 400 response?
 
 ## Common Mistakes
 
-- Returning the raw exception message for all errors — leaks internal detail.
-- Putting `UseExceptionHandler` at the bottom of the middleware pipeline — earlier middleware exceptions escape.
-- Forgetting `app.UseExceptionHandler()` even though `AddExceptionHandler<...>` is registered — handler never runs.
-- Returning HTML from the handler — clients expecting JSON can't parse.
-- Catching exceptions in the handler itself and silently swallowing — the framework's safety net is gone.
-- No correlation id — support can't trace a user's failed request to a log entry.
+- Returning the raw exception message for all errors: leaks internal detail.
+- Putting `UseExceptionHandler` at the bottom of the middleware pipeline: earlier middleware exceptions escape.
+- Forgetting `app.UseExceptionHandler()` even though `AddExceptionHandler<...>` is registered: handler never runs.
+- Returning HTML from the handler: clients expecting JSON can't parse.
+- Catching exceptions in the handler itself and silently swallowing: the framework's safety net is gone.
+- No correlation id: support can't trace a user's failed request to a log entry.

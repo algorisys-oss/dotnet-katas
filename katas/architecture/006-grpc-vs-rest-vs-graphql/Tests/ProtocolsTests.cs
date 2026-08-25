@@ -78,7 +78,7 @@ public class ProtocolsTests
 
         // REST always returns 4 fields.
         var restResult = rest.Get(1);
-        var restFieldCount = 4;     // Id, Name, Price, StockUnits — all serialised
+        var restFieldCount = 4;     // Id, Name, Price, StockUnits: all serialised
 
         // GraphQL: client picks 2 fields → 2 in response.
         var slim = resolver.Query(1, new HashSet<string> { "id", "name" });

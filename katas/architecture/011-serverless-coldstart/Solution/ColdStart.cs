@@ -11,7 +11,7 @@ public sealed class FunctionContext
     public DateTimeOffset Now { get; init; }
 }
 
-// "Function" — represents a Lambda / Azure Functions handler.
+// "Function": represents a Lambda / Azure Functions handler.
 // init runs once per cold start (per process); the handler runs every invocation.
 public class StatelessFunction
 {
@@ -22,7 +22,7 @@ public class StatelessFunction
 
     public int InvocationCount { get; private set; }
 
-    // Idempotent init — runs at most once per process. Cold start triggers it;
+    // Idempotent init: runs at most once per process. Cold start triggers it;
     // warm invocations skip it and pay only the per-invocation cost.
     public static FunctionContext EnsureInitialised(Func<TimeSpan>? simulateInit = null)
     {

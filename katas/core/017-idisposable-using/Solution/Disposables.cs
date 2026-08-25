@@ -21,7 +21,7 @@ public class FileLockManaged : IDisposable
     }
 }
 
-// Holds an unmanaged-style resource — needs the full Dispose pattern with finalizer.
+// Holds an unmanaged-style resource: needs the full Dispose pattern with finalizer.
 public class FileHandleNative : IDisposable
 {
     public bool Disposed { get; private set; }
@@ -52,12 +52,12 @@ public class FileHandleNative : IDisposable
 
     ~FileHandleNative()
     {
-        // Reached only if Dispose() was never called — last-resort cleanup.
+        // Reached only if Dispose() was never called: last-resort cleanup.
         Dispose(disposing: false);
     }
 }
 
-// IAsyncDisposable — for async cleanup (network connections, async streams).
+// IAsyncDisposable: for async cleanup (network connections, async streams).
 public class AsyncResource : IAsyncDisposable
 {
     public bool Disposed { get; private set; }
@@ -106,6 +106,6 @@ public static class Demo
             var f = new FileLockManaged($"f{i}.txt", _ => disposes++);
             // Forgot to dispose
         }
-        return disposes;   // expected: 0 — none disposed deterministically
+        return disposes;   // expected: 0: none disposed deterministically
     }
 }

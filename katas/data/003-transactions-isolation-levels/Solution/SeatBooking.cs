@@ -23,7 +23,7 @@ public sealed class BookingService
     private readonly BookingDb _db;
     public BookingService(BookingDb db) => _db = db;
 
-    // Atomic single statement — this is the preferred approach at any isolation level.
+    // Atomic single statement: this is the preferred approach at any isolation level.
     // Returns true if the booking succeeded for this caller.
     public bool BookAtomic(int showId, string userId)
     {
@@ -37,7 +37,7 @@ public sealed class BookingService
         return affected == 1;
     }
 
-    // Naive read-then-write — demonstrates the race. Only safe at Serializable / FOR UPDATE.
+    // Naive read-then-write: demonstrates the race. Only safe at Serializable / FOR UPDATE.
     public bool BookNaive(int showId, string userId)
     {
         var seat = _db.Seats.FirstOrDefault(s => s.ShowId == showId && !s.Booked);

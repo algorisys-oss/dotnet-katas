@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/013-majority-element-boyer-moore
-title: "Find the element that appears more than n/2 times — in O(n) time and O(1) space"
+title: "Find the element that appears more than n/2 times: in O(n) time and O(1) space"
 topic: patterns-dsa-perf
 subtopic: arrays
 difficulty: mid
@@ -26,7 +26,7 @@ nums.GroupBy(x => x).OrderByDescending(g => g.Count()).First().Key;   // O(n) ti
 Array.Sort(nums); return nums[n/2];                                    // O(n log n) time
 ```
 
-The interview answer is **Boyer-Moore voting** — `O(n)` time, `O(1)` space. Implement it. Then explain what happens when the input has no majority.
+The interview answer is **Boyer-Moore voting**: `O(n)` time, `O(1)` space. Implement it. Then explain what happens when the input has no majority.
 
 ## Clarifying Questions
 
@@ -77,7 +77,7 @@ For each element x:
   else:              count--       (vote against; mutual cancellation)
 ```
 
-When `count` hits zero, both factions have cancelled out — the next element becomes the new candidate.
+When `count` hits zero, both factions have cancelled out: the next element becomes the new candidate.
 
 Trace `[3, 3, 4, 2, 4, 4, 2, 4, 4]`:
 
@@ -99,7 +99,7 @@ init                _       0
 
 **Why it works.** Mathematical proof sketch: pair off each majority vote with a non-majority vote. After all pairings, since majority has strictly more than n/2 votes, at least one majority vote remains unpaired. The unpaired votes are what `count` tracks. So the surviving candidate must be the majority.
 
-**The "no majority" case.** If no element exceeds n/2, the algorithm still returns *something* — usually one of the most frequent elements, but not guaranteed to be the most frequent. So the strict version must verify with a second pass.
+**The "no majority" case.** If no element exceeds n/2, the algorithm still returns *something*, usually one of the most frequent elements, but not guaranteed to be the most frequent. So the strict version must verify with a second pass.
 
 ```text
 [1, 2, 3]:
@@ -107,7 +107,7 @@ init                _       0
   cand=1 count=0 (after 2)
   cand=3 count=1 (after 3)
   
-Returns 3 — but no majority exists.
+Returns 3, but no majority exists.
 Verification: 3 appears 1 time, 1 ≤ n/2 = 1. Reject.
 ```
 
@@ -127,15 +127,15 @@ Verification: 3 appears 1 time, 1 ≤ n/2 = 1. Reject.
 ## Follow-up Questions
 
 - Why does the algorithm work for "more than n/2" but break for "at least n/2"?
-- Generalise to "appears more than n/3 times" — what's the algorithm?
-- Prove correctness more formally — what's the invariant maintained at each step?
+- Generalise to "appears more than n/3 times": what's the algorithm?
+- Prove correctness more formally: what's the invariant maintained at each step?
 - Could you adapt this to a streaming setting where `n` isn't known until the end?
 - For non-`int` types (`string`, custom class), what changes? (Equality semantics matter.)
 
 ## Common Mistakes
 
 - Forgetting the verification pass when the spec doesn't guarantee a majority. Returning a non-majority answer silently.
-- Using `>=` in `count > nums.Length / 2` — for `[1, 1, 2, 2]`, count of 1 is 2 = n/2, not majority.
-- Allocating a `Dictionary` "to be safe" — wastes the algorithm's space win.
-- Initialising `count = 0` with `candidate = nums[0]` and skipping the `count == 0` branch — works but obscures the algorithm.
+- Using `>=` in `count > nums.Length / 2`: for `[1, 1, 2, 2]`, count of 1 is 2 = n/2, not majority.
+- Allocating a `Dictionary` "to be safe": wastes the algorithm's space win.
+- Initialising `count = 0` with `candidate = nums[0]` and skipping the `count == 0` branch: works but obscures the algorithm.
 - Returning the element with the highest count rather than the majority. They're not the same when no majority exists.

@@ -1,6 +1,6 @@
 ---
 id: data/004-dapper-vs-efcore
-title: "When do you drop from EF Core to Dapper in the same codebase — and how do you not regret it in six months?"
+title: "When do you drop from EF Core to Dapper in the same codebase, and how do you not regret it in six months?"
 topic: data
 subtopic: orm
 difficulty: mid
@@ -97,11 +97,11 @@ No change tracker, no identity map, no lazy loading, no navigation fixup. 5-10×
 
 **Where Dapper wins.**
 - **Known-shape read queries** with non-trivial SQL.
-- **Stored procedures** — `QueryAsync<T>("sp_name", param, commandType: CommandType.StoredProcedure)`.
-- **Tight perf budgets** — CRUD microservices with flat DTOs and sub-ms materialisation targets.
+- **Stored procedures.** `QueryAsync<T>("sp_name", param, commandType: CommandType.StoredProcedure)`.
+- **Tight perf budgets.** CRUD microservices with flat DTOs and sub-ms materialisation targets.
 - **Complex result sets** (`QueryMultiple`) where one call returns 3 different row shapes.
 
-**Sharing the connection.** `_db.Database.GetDbConnection()` returns EF's underlying `DbConnection`. Dapper queries over it join the same transaction if EF started one. If not, Dapper opens its own on each call. This is the key to avoiding "two ORMs fighting over connections" — they don't if you plumb Dapper through the EF connection.
+**Sharing the connection.** `_db.Database.GetDbConnection()` returns EF's underlying `DbConnection`. Dapper queries over it join the same transaction if EF started one. If not, Dapper opens its own on each call. This is the key to avoiding "two ORMs fighting over connections"; they don't if you plumb Dapper through the EF connection.
 
 **Repository pattern.** Don't let Dapper escape your data-access layer. Define `IReportQueries`, `IAnalyticsQueries`, etc. Controllers / handlers depend on the interface, not on Dapper directly. Swap the implementation if EF Core eventually translates the query well.
 
@@ -114,15 +114,15 @@ No change tracker, no identity map, no lazy loading, no navigation fixup. 5-10×
 
 ## Alternatives
 
-1. **`FromSqlInterpolated<T>`** in EF Core — run raw SQL, return entities, fully tracked. Useful when you want to keep tracking but control the SQL. Loses Dapper's materialisation speed.
+1. **`FromSqlInterpolated<T>`** in EF Core: run raw SQL, return entities, fully tracked. Useful when you want to keep tracking but control the SQL. Loses Dapper's materialisation speed.
 2. **`AsNoTracking().FromSqlInterpolated<T>`** for untracked raw SQL reads. Closer to Dapper in behaviour, still inside EF's pipeline.
-3. **LINQ2DB** — another lightweight-mapper alternative with more LINQ support than Dapper. Middle ground.
+3. **LINQ2DB.** Another lightweight-mapper alternative with more LINQ support than Dapper. Middle ground.
 4. **View + EF keyless entity.** Create a SQL view for the complex join, map a keyless entity (`[Keyless]` / `modelBuilder.Entity<T>().HasNoKey()`), query it via EF like any table. Keeps one ORM in the app; view is versioned in the migration.
 5. **Generate the SQL, bypass both ORMs.** `DbCommand` + `IDataReader` with manual materialisation. Sometimes the right move; rarely worth the boilerplate.
 
 ## Follow-up Questions
 
-- How does Dapper parameterise queries — by position or by name? What happens when the SQL references a parameter the dictionary doesn't have?
+- How does Dapper parameterise queries: by position or by name? What happens when the SQL references a parameter the dictionary doesn't have?
 - Show how `QueryMultiple` maps a procedure that returns three result sets.
 - You need to Dapper-read from inside an EF transaction. Write the code that participates in the transaction.
 - Explain why `Dapper.Contrib` fell out of favour.
@@ -131,7 +131,7 @@ No change tracker, no identity map, no lazy loading, no navigation fixup. 5-10×
 ## Common Mistakes
 
 - Using Dapper for writes and expecting navigation fix-up. Dapper writes what you tell it; it doesn't update related entities.
-- Dapper queries without parameters — SQL injection risk returns.
-- Opening a second connection inside an EF transaction because you didn't share `GetDbConnection()` — deadlocks, or silent second-transaction behaviour.
+- Dapper queries without parameters: SQL injection risk returns.
+- Opening a second connection inside an EF transaction because you didn't share `GetDbConnection()`: deadlocks, or silent second-transaction behaviour.
 - Using Dapper's `dynamic` overloads "because DTOs are annoying". You lose all type safety and performance benefits.
 - Mapping column names via aliases and then renaming a property; Dapper silently nulls the mismatched property. Pair with a "validate all columns bind" test harness.

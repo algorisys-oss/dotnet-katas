@@ -1,6 +1,6 @@
 ---
 id: core/012-gc-allocations
-title: "Cut allocations in this CSV summariser — every batch parks 96 KB on the Large Object Heap"
+title: "Cut allocations in this CSV summariser: every batch parks 96 KB on the Large Object Heap"
 topic: core
 subtopic: gc
 difficulty: senior
@@ -11,7 +11,7 @@ estimated_minutes: 30
 
 ## Problem
 
-Production traces show this method allocates ~150 KB per call. With 200 calls/second, that's 30 MB/s of garbage — gen-2 GCs every 4 seconds, p99 latency spikes correlate.
+Production traces show this method allocates ~150 KB per call. With 200 calls/second, that's 30 MB/s of garbage: gen-2 GCs every 4 seconds, p99 latency spikes correlate.
 
 ```csharp
 public static long SumColumn(string csv, int column)
@@ -31,7 +31,7 @@ Tag every allocation. Then rewrite to ship zero allocations on the hot path. Exp
 
 ## Clarifying Questions
 
-- How big are the inputs — 100 rows, 100k, 100M? LOH boundary effects only matter at scale.
+- How big are the inputs: 100 rows, 100k, 100M? LOH boundary effects only matter at scale.
 - Is the CSV in memory or streamed from disk/network? Span over a string is different from `Stream.Read`.
 - Do we need the columns-by-name (header parsing), or is `columnIndex` enough?
 - What's the .NET version? `int.Parse(ReadOnlySpan<char>)` is .NET Core 2.1+; `MemoryExtensions.IndexOf` is .NET Standard 2.1+.
@@ -99,7 +99,7 @@ int.Parse(parts[column])
 LOH has two production-significant properties:
 
 1. **Not compacted by default.** Allocations and frees fragment the heap. Subsequent large allocations may need to find a fragmentation-free hole, or trigger a heap expansion.
-2. **Collected only with gen-2.** Gen-2 collections are the slowest — they walk the entire reachable graph. A single LOH allocation per request, if your request rate is high enough, schedules gen-2 collections that pause the whole process.
+2. **Collected only with gen-2.** Gen-2 collections are the slowest; they walk the entire reachable graph. A single LOH allocation per request, if your request rate is high enough, schedules gen-2 collections that pause the whole process.
 
 ```text
 Allocation per call:
@@ -114,7 +114,7 @@ Allocation per call:
     The input string is reused (caller's responsibility)
 ```
 
-Verify with `GC.GetAllocatedBytesForCurrentThread()` — see the kata's `Fast_method_allocates_dramatically_less_than_broken` test. Run on .NET 9, the broken version allocates 800 KB+ per call; the fast version allocates < 100 bytes (effectively zero — only int boxing inside `Math.Max` if any).
+Verify with `GC.GetAllocatedBytesForCurrentThread()`: see the kata's `Fast_method_allocates_dramatically_less_than_broken` test. Run on .NET 9, the broken version allocates 800 KB+ per call; the fast version allocates < 100 bytes (effectively zero, only int boxing inside `Math.Max` if any).
 
 **Why `ReadOnlySpan<char>` is allocation-free.**
 
@@ -122,7 +122,7 @@ Verify with `GC.GetAllocatedBytesForCurrentThread()` — see the kata's `Fast_me
 ReadOnlySpan<char> line = csv.AsSpan(start, length);
 ```
 
-A `ReadOnlySpan<T>` is a *ref struct* — by language rule, it can only live on the stack. Internally it's `(ref T pointer, int length)`. `csv.AsSpan()` returns a `ReadOnlySpan<char>` that points into the existing `string`'s character buffer; no copy, no allocation. Slicing (`line[..n]`) returns a new ref struct with the same pointer and a shorter length. Pure stack work.
+A `ReadOnlySpan<T>` is a *ref struct*: by language rule, it can only live on the stack. Internally it's `(ref T pointer, int length)`. `csv.AsSpan()` returns a `ReadOnlySpan<char>` that points into the existing `string`'s character buffer; no copy, no allocation. Slicing (`line[..n]`) returns a new ref struct with the same pointer and a shorter length. Pure stack work.
 
 The constraint: ref structs cannot be captured in lambdas, stored in fields of regular classes, used across `await`, or boxed. They're a "this stays on the stack only" contract enforced by the compiler.
 
@@ -136,35 +136,35 @@ finally { ArrayPool<char>.Shared.Return(buffer); }
 
 `Rent(n)` returns an array *at least* n long, often larger (powers of 2 up to 1MB). The pool maintains a per-thread cache of recently-returned arrays, falling back to a global lock-protected pool. For arrays ≥ 1MB it goes through the global pool only.
 
-`Return` is mandatory in `finally`. Forgetting it doesn't leak (GC will collect eventually) but defeats the pool — subsequent rents allocate fresh.
+`Return` is mandatory in `finally`. Forgetting it doesn't leak (GC will collect eventually) but defeats the pool: subsequent rents allocate fresh.
 
 ## Tradeoffs
 
-- **Span-based parsing is the right answer for in-memory data.** Stream-backed data needs `Pipe`/`PipeReader` or `ReadOnlySequence<byte>` — same span semantics, multi-buffer.
+- **Span-based parsing is the right answer for in-memory data.** Stream-backed data needs `Pipe`/`PipeReader` or `ReadOnlySequence<byte>`: same span semantics, multi-buffer.
 - **`Span<char>` doesn't survive `await`.** If you need async I/O followed by parsing, stage the read into a `Memory<char>` (heap-backed but cacheable) and convert to span only inside synchronous chunks.
 - **Readability cost.** `Span` slicing reads less linearly than `string.Split`. Reviewers must understand why slicing is free.
-- **Premature span-ification.** If `Split` runs once at startup over a config file, the broken version is fine — measure first.
+- **Premature span-ification.** If `Split` runs once at startup over a config file, the broken version is fine: measure first.
 - **`ArrayPool` is not free.** Rent/Return have lock overhead. For very small buffers (< 1KB) and infrequent calls, plain `new char[N]` may be faster.
 
 ## Alternatives
 
-1. **`string.Create<TState>(int length, TState state, SpanAction<char, TState>)`** — when you must produce a `string`, allocate the final string directly without intermediate buffers.
-2. **`System.IO.Pipelines`** — for stream-backed parsing without buffer copies. The right choice when CSV comes from network/file.
-3. **`Utf8Parser`** — parse directly from `ReadOnlySpan<byte>` without char decoding. Best for log/CSV pipelines that read bytes from disk.
-4. **`CsvHelper` / `Sylvan.Data.Csv`** — production-grade CSV libraries with their own optimised paths. Don't reinvent unless you're benchmarking.
+1. **`string.Create<TState>(int length, TState state, SpanAction<char, TState>)`**: when you must produce a `string`, allocate the final string directly without intermediate buffers.
+2. **`System.IO.Pipelines`**: for stream-backed parsing without buffer copies. The right choice when CSV comes from network/file.
+3. **`Utf8Parser`**: parse directly from `ReadOnlySpan<byte>` without char decoding. Best for log/CSV pipelines that read bytes from disk.
+4. **`CsvHelper` / `Sylvan.Data.Csv`**: production-grade CSV libraries with their own optimised paths. Don't reinvent unless you're benchmarking.
 
 ## Follow-up Questions
 
 - Why does `ref struct` enforce stack-only? What goes wrong if a `Span<T>` is heap-stored?
-- The fast version still calls `int.Parse` which "allocates internally" — what does it actually allocate, and why is it negligible compared to substring allocation?
+- The fast version still calls `int.Parse` which "allocates internally": what does it actually allocate, and why is it negligible compared to substring allocation?
 - How would you parallelise the fast version across CPU cores? (Hint: Span doesn't survive thread boundaries naturally.)
 - What's the LOH threshold for `byte[]`? When does .NET 5+'s Pinned Object Heap (POH) come into play?
 - Why does `ArrayPool<T>.Shared.Rent(4096)` sometimes return a 4097-long array, never 8192?
 
 ## Common Mistakes
 
-- "Replacing strings with spans" but keeping `Split('\n')` — the span returned by `Split` allocates the same array.
+- "Replacing strings with spans" but keeping `Split('\n')`: the span returned by `Split` allocates the same array.
 - Forgetting `Return` on rented buffers in `finally`. Pool starvation under load.
-- Renting tiny buffers from the pool — overhead exceeds the saved allocation.
+- Renting tiny buffers from the pool: overhead exceeds the saved allocation.
 - `Span<T>` captured in a lambda. Compile error, but the workaround (copy to array) defeats the point.
 - Assuming `StringBuilder` is allocation-free. It allocates a backing buffer that grows; for hot loops, prefer `DefaultInterpolatedStringHandler` (.NET 6+) with stackalloc'd scratch.

@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/023-repository-pattern-critique
-title: "Repository pattern over EF Core — when it's still useful and when it's an anti-pattern"
+title: "Repository pattern over EF Core: when it's still useful and when it's an anti-pattern"
 topic: patterns-dsa-perf
 subtopic: design-patterns
 difficulty: mid
@@ -17,14 +17,14 @@ Mid/Senior question:
 
 Build two flavours:
 
-1. **Generic Repository** — `IGenericRepository<T>` with `GetByIdAsync`, `GetAllAsync`, `AddAsync`, `SaveAsync`. The classic anti-pattern.
-2. **Query Object** — `IOrderQueries` with intent-named methods (`RecentForCustomerAsync`, `TotalShippedRevenueAsync`). The pragmatic pattern.
+1. **Generic Repository.** `IGenericRepository<T>` with `GetByIdAsync`, `GetAllAsync`, `AddAsync`, `SaveAsync`. The classic anti-pattern.
+2. **Query Object.** `IOrderQueries` with intent-named methods (`RecentForCustomerAsync`, `TotalShippedRevenueAsync`). The pragmatic pattern.
 
 Show how the generic one **degrades** EF Core's capabilities and the query-object one preserves them.
 
 ## Clarifying Questions
 
-- Why does the team want a repository — testing, abstraction over DB, or DDD aggregates?
+- Why does the team want a repository: testing, abstraction over DB, or DDD aggregates?
 - Are queries simple `GetById`, or do they involve filters, joins, projections?
 - Is the team using EF Core's `IQueryable` composition, or preferring explicit method names?
 - Will the persistence layer ever change? Repositories rarely make swapping easier in practice.
@@ -32,7 +32,7 @@ Show how the generic one **degrades** EF Core's capabilities and the query-objec
 ## Solution
 
 ```csharp
-// Generic repository — typically wrong over EF Core.
+// Generic repository: typically wrong over EF Core.
 public interface IGenericRepository<T> where T : class
 {
     Task<T?> GetByIdAsync(int id, CancellationToken ct);
@@ -41,7 +41,7 @@ public interface IGenericRepository<T> where T : class
     Task SaveAsync(CancellationToken ct);
 }
 
-// Query objects / specific methods named after intent — usually right.
+// Query objects / specific methods named after intent: usually right.
 public interface IOrderQueries
 {
     Task<Order?> GetByIdAsync(int id, CancellationToken ct);
@@ -56,14 +56,14 @@ public interface IOrderQueries
 
 Per Eric Evans (DDD, 2004), a Repository is the **boundary between domain and persistence**. It exposes domain-shaped operations (`FindEligibleAccountForLoan`) and hides storage details. The motivation: keep domain logic free of persistence concerns.
 
-That intent is still good. The mistake is implementing it as `IRepository<T>` — a generic CRUD shell that's too thin to be useful.
+That intent is still good. The mistake is implementing it as `IRepository<T>`: a generic CRUD shell that's too thin to be useful.
 
 ### Why a generic repository over EF Core is harmful
 
 **Problem 1: It's a layer that adds nothing.** `DbSet<T>` already implements:
-- `FindAsync(id)` — get by primary key.
-- `Add(entity)` — track for insert.
-- `Where(...).ToListAsync()` — query and materialise.
+- `FindAsync(id)`: get by primary key.
+- `Add(entity)`: track for insert.
+- `Where(...).ToListAsync()`: query and materialise.
 
 Wrapping these in `IGenericRepository<T>` just renames them. No new capability, no new safety.
 
@@ -147,30 +147,34 @@ public IQueryable<Order> AllOrders() => _db.Orders.AsQueryable();
 // caller: .Where(...).Skip(...).Take(...).ToListAsync()
 ```
 
-This leaks EF Core into the caller — that's by design. The caller is *usually* the same team writing the repository; the abstraction wasn't earning its keep.
+This leaks EF Core into the caller: that's by design. The caller is *usually* the same team writing the repository; the abstraction wasn't earning its keep.
 
 For boundaries between teams or between domain and infrastructure, materialise on the way out.
 
-### Unit-of-Work — separate question, often conflated
+### Unit-of-Work: separate question, often conflated
 
 `SaveChangesAsync` already implements Unit-of-Work in EF Core. Wrapping it in `IUnitOfWork` is the same anti-pattern as wrapping `DbSet`. Use `DbContext.SaveChangesAsync` directly; don't add a `Commit` method that just forwards to it.
 
-If you genuinely have multiple `DbContext`s and need to coordinate, use `TransactionScope` or an explicit transaction handle — not a homegrown UoW interface.
+If you genuinely have multiple `DbContext`s and need to coordinate, use `TransactionScope` or an explicit transaction handle, not a homegrown UoW interface.
 
 ## Tradeoffs
 
-- **Direct EF Core access from services** — simplest, most powerful. Recommended default.
-- **Query objects for explicit data needs** — preserves SQL composition, names intent. Good for evolving codebases.
-- **Per-aggregate repositories for DDD codebases** — yes; small interface, domain-shaped methods.
-- **Generic `IRepository<T>` for everything** — anti-pattern. Adds nothing; removes capability.
-- **`IUnitOfWork` over `SaveChangesAsync`** — usually unnecessary.
+The generic repository's cost is measurable, which is what lifts this above a taste argument. `GetAllAsync` returns `IEnumerable<T>`, so any filter the caller applies runs in memory after `SELECT * FROM Orders` has already crossed the wire. Across 100k orders the query-object version issues `SELECT SUM(Total) FROM Orders WHERE Shipped = 1` and transfers 8 bytes where the generic version transfers about 10 MB. The abstraction did not hide the database. It hid the fact that you were using it badly.
+
+Losing the queryable loses the rest of EF Core with it: `Include`, `Select` projections, `AsNoTracking`, `AsSplitQuery`, raw SQL escape hatches. Each one you need comes back as another method on the interface, and a "generic" repository carrying thirty methods has already told you the abstraction never fit.
+
+The testing argument deserves dismantling, because it is why most teams adopt this. Mocking `IGenericRepository<Order>` produces tests that confirm your mock behaves the way you configured it, which is not a fact about your system. SQLite in-memory gives real LINQ translation, real constraint violations, and real query semantics for a few milliseconds per test. The pluggability argument fails the same way: swapping EF for Dapper means rewriting every query, because `IQueryable` composition and navigation properties have no Dapper equivalent, and the interface you preserved does not survive the change.
+
+The version that works is the same idea minus the generics. A query object with intent-named methods is a per-use-case repository. It materialises on the way out, names what the caller actually wanted, and keeps EF composition on the inside where it can use everything. DDD's per-aggregate repository is that shape again, small and domain-named, and it is what Evans described in the first place.
+
+Two exceptions are real. A read side backed by a different store than the write side needs something to hide the projection, and entities split across SQL and an external API need something to unify them. Both are specific interfaces for specific reasons, not `IRepository<T>`. `IUnitOfWork` over `SaveChangesAsync` is the same mistake one floor up: `DbContext` already is the unit of work, and a `Commit()` that forwards to `SaveChangesAsync` has contributed a name and nothing else.
 
 ## Alternatives
 
-1. **CQRS handlers** — each query/command is its own class. No repository at all; handlers use `DbContext` directly. Tidy in larger codebases (MediatR popularised this).
-2. **Specification pattern** — encode queries as objects (`new RecentOrdersForCustomer("alex").Apply(query)`). Useful when many queries share filters; over-engineered for simple cases.
-3. **Direct ADO.NET / Dapper** — when EF's overhead matters and you want raw SQL. Different abstraction; no repository in the way.
-4. **GraphQL HotChocolate** with `IQueryable` projection — the API layer composes queries; no repository in between.
+1. **CQRS handlers.** Each query/command is its own class. No repository at all; handlers use `DbContext` directly. Tidy in larger codebases (MediatR popularised this).
+2. **Specification pattern.** Encode queries as objects (`new RecentOrdersForCustomer("alex").Apply(query)`). Useful when many queries share filters; over-engineered for simple cases.
+3. **Direct ADO.NET / Dapper.** When EF's overhead matters and you want raw SQL. Different abstraction; no repository in the way.
+4. **GraphQL HotChocolate** with `IQueryable` projection: the API layer composes queries; no repository in between.
 
 ## Follow-up Questions
 
@@ -182,9 +186,9 @@ If you genuinely have multiple `DbContext`s and need to coordinate, use `Transac
 
 ## Common Mistakes
 
-- `IRepository<T>` with `GetAll` returning `IEnumerable<T>` — silently full-table-scans.
-- Wrapping `_db.Orders` so callers can't use `Include`, `Select`, `AsNoTracking` — features lost.
-- `IUnitOfWork.Commit()` over `SaveChangesAsync()` — useless layer.
-- Mocking `IRepository<T>` in tests instead of using SQLite in-memory — tests verify mocks, not behaviour.
+- `IRepository<T>` with `GetAll` returning `IEnumerable<T>`: silently full-table-scans.
+- Wrapping `_db.Orders` so callers can't use `Include`, `Select`, `AsNoTracking`: features lost.
+- `IUnitOfWork.Commit()` over `SaveChangesAsync()`: useless layer.
+- Mocking `IRepository<T>` in tests instead of using SQLite in-memory: tests verify mocks, not behaviour.
 - "Future-proofing" the repository for a DB swap that never happens.
-- One generic repository plus dozens of overloads — the abstraction decayed; admit it and switch to query objects.
+- One generic repository plus dozens of overloads: the abstraction decayed; admit it and switch to query objects.

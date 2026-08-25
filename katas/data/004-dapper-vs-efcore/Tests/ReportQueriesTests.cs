@@ -52,7 +52,7 @@ public class ReportQueriesTests : IDisposable
     public async Task Uses_parameters_not_concatenation()
     {
         var q = new ReportQueries(_conn);
-        // Injection-looking string — Dapper parameterises, so this is safe
+        // Injection-looking string: Dapper parameterises, so this is safe
         var rows = await q.GetDashboardAsync(tenantId: 1, minRevenue: 1_000);
         Assert.NotEmpty(rows);
     }

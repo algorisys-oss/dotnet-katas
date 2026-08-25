@@ -1,12 +1,12 @@
 namespace Solution;
 
 // This kata is mostly discussion-shaped (no single "correct" code). The Solution
-// shows tiny illustrative shapes for each protocol style — enough to anchor the
+// shows tiny illustrative shapes for each protocol style: enough to anchor the
 // tradeoff conversation in something concrete.
 
 public sealed record Product(int Id, string Name, decimal Price, int StockUnits);
 
-// REST — resources + HTTP verbs + JSON. The most common shape.
+// REST: resources + HTTP verbs + JSON. The most common shape.
 public class RestStyleApi
 {
     private readonly Dictionary<int, Product> _store = new();
@@ -26,7 +26,7 @@ public class RestStyleApi
         _store.Values.Skip(skip).Take(take).ToList();
 }
 
-// gRPC — strongly typed RPC, contract-first via .proto. Code generated.
+// gRPC: strongly typed RPC, contract-first via .proto. Code generated.
 // Typical signature returns a typed message; here we hand-model what code-gen would emit.
 public sealed record GetProductRequest(int Id);
 public sealed record GetProductResponse(Product Product);
@@ -45,7 +45,7 @@ public class GrpcStyleService
         Task.FromResult(new ListProductsResponse(_store.Values.Skip(req.Skip).Take(req.Take).ToList()));
 }
 
-// GraphQL — clients shape the response. The server resolves only the fields asked for.
+// GraphQL: clients shape the response. The server resolves only the fields asked for.
 // Tiny illustrative implementation: client sends field selectors; server returns matching data.
 public class GraphQlStyleResolver
 {

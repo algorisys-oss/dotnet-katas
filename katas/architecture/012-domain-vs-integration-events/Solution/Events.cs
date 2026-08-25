@@ -1,13 +1,13 @@
 namespace Solution;
 
-// DOMAIN EVENTS — fire side-effects WITHIN the same bounded context.
+// DOMAIN EVENTS: fire side-effects WITHIN the same bounded context.
 // Same process, same transaction, raised from aggregates. Subscribers run
 // synchronously (or post-commit) but never leave the service.
 public abstract record DomainEvent(DateTimeOffset OccurredAt);
 public sealed record OrderPlaced(Guid OrderId, decimal Total, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 public sealed record OrderCancelled(Guid OrderId, string Reason, DateTimeOffset OccurredAt) : DomainEvent(OccurredAt);
 
-// INTEGRATION EVENTS — propagate ACROSS bounded contexts / services.
+// INTEGRATION EVENTS: propagate ACROSS bounded contexts / services.
 // Travel via a queue / event bus. Subscribers are in OTHER services.
 // Designed for stability across versions; consumed by code you don't own.
 public abstract record IntegrationEvent(Guid Id, DateTimeOffset OccurredAt);
@@ -41,7 +41,7 @@ public class Order
     public void ClearEvents() => _events.Clear();
 }
 
-// In-process domain event dispatcher — runs subscribers within the same
+// In-process domain event dispatcher: runs subscribers within the same
 // transaction / scope as the aggregate operation.
 public interface IDomainHandler<in TEvent> where TEvent : DomainEvent
 {
@@ -70,7 +70,7 @@ public class DomainEventDispatcher
     }
 }
 
-// Integration event publisher — the cross-service handoff.
+// Integration event publisher: the cross-service handoff.
 // In production this writes to an outbox table or queue; here we record for tests.
 public interface IIntegrationEventPublisher
 {

@@ -33,7 +33,7 @@ public sealed class ReportQueries : IReportQueries
     public async Task<IReadOnlyList<DashboardRow>> GetDashboardAsync(int tenantId, decimal minRevenue)
     {
         // Dapper sends decimal as TEXT against SQLite, which breaks `REAL > TEXT` comparison.
-        // Convert at the boundary — SQL Server / PG accept either; SQLite requires REAL.
+        // Convert at the boundary: SQL Server / PG accept either; SQLite requires REAL.
         var rows = await _conn.QueryAsync<DashboardRow>(
             Query,
             new { TenantId = tenantId, MinRevenue = (double)minRevenue });

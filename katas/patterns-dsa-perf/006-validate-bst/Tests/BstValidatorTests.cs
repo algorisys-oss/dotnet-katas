@@ -35,7 +35,7 @@ public class BstValidatorTests
     [Fact]
     public void Local_check_misses_grandchild_violation()
     {
-        // Right grandchild of root (1) is < root (5) — violates BST.
+        // Right grandchild of root (1) is < root (5): violates BST.
         var t = N(5, N(3), N(8, N(1), N(9)));
 
         Assert.False(BstValidator.IsValid(t));

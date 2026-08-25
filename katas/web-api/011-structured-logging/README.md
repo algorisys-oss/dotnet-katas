@@ -1,6 +1,6 @@
 ---
 id: web-api/011-structured-logging
-title: "Structured logging in .NET — message templates, scopes, and source-generated loggers"
+title: "Structured logging in .NET: message templates, scopes, and source-generated loggers"
 topic: web-api
 subtopic: observability
 difficulty: mid
@@ -17,9 +17,9 @@ Mid-level interview question:
 
 Build an `OrderService` that demonstrates **three** logging styles and explain when each one is right:
 
-1. ❌ **String interpolation** (`$"Order {id}..."`) — wrong; loses structure.
-2. ✅ **Message templates** (`"Order {OrderId}..."`) — the standard.
-3. ⭐ **Source-generated `[LoggerMessage]`** — zero-allocation, build-time.
+1. ❌ **String interpolation** (`$"Order {id}..."`): wrong; loses structure.
+2. ✅ **Message templates** (`"Order {OrderId}..."`): the standard.
+3. ⭐ **Source-generated `[LoggerMessage]`**: zero-allocation, build-time.
 
 Also show **scopes** for adding correlation properties (trace id, user id) to all logs inside a block.
 
@@ -37,16 +37,16 @@ public partial class OrderService
 {
     private readonly ILogger<OrderService> _log;
 
-    // BAD — interpolation loses structure.
+    // BAD: interpolation loses structure.
     public void PlaceOrderBad(OrderPlaced o) =>
         _log.LogInformation($"Order placed: id={o.OrderId} customer={o.Customer}");
 
-    // GOOD — message template; sinks index OrderId, Customer separately.
+    // GOOD: message template; sinks index OrderId, Customer separately.
     public void PlaceOrder(OrderPlaced o) =>
         _log.LogInformation("Order placed: id={OrderId} customer={Customer} amount={Amount}",
             o.OrderId, o.Customer, o.Amount);
 
-    // BETTER — source-generated; no allocation when log level is filtered out.
+    // BETTER: source-generated; no allocation when log level is filtered out.
     [LoggerMessage(EventId = 1001, Level = LogLevel.Information,
         Message = "Order placed: id={OrderId} customer={Customer} amount={Amount}")]
     public partial void LogOrderPlaced(int OrderId, string Customer, decimal Amount);
@@ -67,12 +67,12 @@ Looks fine. **Compiles** to:
 _log.LogInformation(string.Format("Order placed: id={0}", order.OrderId));
 ```
 
-The logger receives **one opaque string**. It cannot tell what `order.OrderId` was — that information is gone. So:
+The logger receives **one opaque string**. It cannot tell what `order.OrderId` was; that information is gone. So:
 
 - The sink can't index `OrderId` as a queryable column.
 - You can't filter logs by `OrderId = 42` in Seq / Elastic / Application Insights.
-- Every log entry has a unique message text — you can't aggregate "how many 'Order placed' events?".
-- The string is built **even when the log level is filtered out** — wasted CPU and allocations.
+- Every log entry has a unique message text; you can't aggregate "how many 'Order placed' events?".
+- The string is built **even when the log level is filtered out**: wasted CPU and allocations.
 
 ### Why message templates are right
 
@@ -94,7 +94,7 @@ Sinks can:
 
 The kata's `Template_logging_preserves_structured_properties` test inspects `entry.State` and verifies `OrderId`, `Customer`, `Amount` are all there as named properties.
 
-### Source-generated loggers — `[LoggerMessage]`
+### Source-generated loggers: `[LoggerMessage]`
 
 ```csharp
 [LoggerMessage(EventId = 1001, Level = LogLevel.Information,
@@ -105,14 +105,14 @@ public partial void LogOrderPlaced(int OrderId, string Customer);
 The .NET source generator (since .NET 6) emits compiled code that:
 
 - **Skips the call entirely** when the level is filtered out (no allocations, no string formatting).
-- Uses **typed parameters** — no boxing of `int`, `decimal` (huge for hot paths).
+- Uses **typed parameters**: no boxing of `int`, `decimal` (huge for hot paths).
 - Generates a **stable EventId** that ops can query.
 
 For high-frequency logs (per request, per loop iteration), source-gen reduces allocations by ~5× and CPU by ~2× over the template form.
 
 The cost: tiny. `partial` method declaration + analyser. Use it for any log that fires more than 1k times/second.
 
-### Log scopes — correlation properties
+### Log scopes: correlation properties
 
 ```csharp
 using (_log.BeginScope("TraceId={TraceId} UserId={UserId}", traceId, userId))
@@ -126,16 +126,16 @@ Every log inside the `using` block carries the scope's properties. Sinks attach 
 
 ASP.NET Core opens an automatic scope per request with the request id and connection id. `Activity.Current` (W3C trace context) automatically propagates `TraceId` and `SpanId` if you've enabled distributed tracing.
 
-### Choice of provider — `ILogger` vs Serilog vs NLog
+### Choice of provider: `ILogger` vs Serilog vs NLog
 
 `Microsoft.Extensions.Logging`'s `ILogger<T>` is the abstraction every modern .NET app uses. Underneath, you plug a provider:
 
-- **Console** (built in) — for local dev.
-- **Serilog** — most popular structured logger; sinks for everything (Seq, Elastic, file, OTel).
-- **NLog** — older, still supported; XML config heavy.
-- **OpenTelemetry Logs** — emerging standard; pairs naturally with traces and metrics.
+- **Console** (built in): for local dev.
+- **Serilog.** Most popular structured logger; sinks for everything (Seq, Elastic, file, OTel).
+- **NLog.** Older, still supported; XML config heavy.
+- **OpenTelemetry Logs.** Emerging standard; pairs naturally with traces and metrics.
 
-Code stays portable across providers — you only inject `ILogger<T>`. The provider is configured at startup:
+Code stays portable across providers; you only inject `ILogger<T>`. The provider is configured at startup:
 
 ```csharp
 builder.Logging.ClearProviders().AddSerilog(new LoggerConfiguration()
@@ -160,17 +160,17 @@ category  OrderService
 
 Each property is queryable. Operators can:
 
-- "Show me all 1500-rupee orders today" — filter by `Amount = 1500`.
-- "What did request `b9d4...` do?" — filter by `TraceId`.
-- "Where are we seeing 'Order placed' events?" — group by `category`.
+- "Show me all 1500-rupee orders today": filter by `Amount = 1500`.
+- "What did request `b9d4...` do?": filter by `TraceId`.
+- "Where are we seeing 'Order placed' events?": group by `category`.
 
 ### What does NOT go in logs
 
 - **Passwords, tokens, PII, card numbers.** Either redact at the source or use Serilog's `Destructure` policies.
 - **Whole request bodies** unless you've sanitised them.
-- **Stack traces in INFO** — reserve for ERROR / WARN.
+- **Stack traces in INFO.** Reserve for ERROR / WARN.
 
-### Log levels — when to use which
+### Log levels: when to use which
 
 | Level       | When                                                               |
 |-------------|--------------------------------------------------------------------|
@@ -181,36 +181,36 @@ Each property is queryable. Operators can:
 | `Error`     | Failed to do the thing the user asked for. Throws bubble up.        |
 | `Critical`  | Application instability: DB unreachable, OOM imminent.              |
 
-Information is the busy level — most events live there. If you find yourself logging Errors that are actually recoverable, downgrade to Warning.
+Information is the busy level: most events live there. If you find yourself logging Errors that are actually recoverable, downgrade to Warning.
 
 ## Tradeoffs
 
-- **Templates over interpolation** — non-negotiable for structured sinks.
-- **Source-gen for hot paths** — measure your logging cost first; for low-frequency events, plain templates are fine.
-- **Scopes for cross-cutting concerns** — request id, tenant id, trace id. Don't repeat them on every log call.
-- **Serilog vs ILogger directly** — Serilog has richer destructuring (e.g., `@order` syntax to dump the whole object). Worth it for complex domain types.
+- **Templates over interpolation.** Non-negotiable for structured sinks.
+- **Source-gen for hot paths.** Measure your logging cost first; for low-frequency events, plain templates are fine.
+- **Scopes for cross-cutting concerns.** Request id, tenant id, trace id. Don't repeat them on every log call.
+- **Serilog vs ILogger directly.** Serilog has richer destructuring (e.g., `@order` syntax to dump the whole object). Worth it for complex domain types.
 - **Don't log too much.** Logging is cheap per call but expensive in aggregate (storage, query time). Audit log volume monthly.
 
 ## Alternatives
 
-1. **OpenTelemetry Logging** — emerging standard; integrates with traces and metrics. Roadmap pick for new platforms.
-2. **`Serilog.Expressions`** — runtime filter syntax; useful for dynamic log routing.
-3. **`Microsoft.Extensions.Logging.Console` only** — for tiny apps; lacks structured query but is zero-config.
+1. **OpenTelemetry Logging.** Emerging standard; integrates with traces and metrics. Roadmap pick for new platforms.
+2. **`Serilog.Expressions`**: runtime filter syntax; useful for dynamic log routing.
+3. **`Microsoft.Extensions.Logging.Console` only.** For tiny apps; lacks structured query but is zero-config.
 4. **Distributed tracing instead of logs** for cross-service correlation. Logs become breadcrumbs; traces show the timeline.
 
 ## Follow-up Questions
 
-- A request id is in the scope; does `_log.LogError(ex, "...")` include it? (Yes — scopes wrap all calls inside their `using`.)
+- A request id is in the scope; does `_log.LogError(ex, "...")` include it? (Yes, scopes wrap all calls inside their `using`.)
 - Why is `_log.LogInformation("user {0}", id)` (positional `{0}`) discouraged? (Loses semantic name; reduces query value.)
 - For 10k logs/sec, how do you keep the logger from becoming the bottleneck? (Async sinks, batched writes, sampling.)
 - How do you redact secrets in logs without per-call effort? (Serilog `Destructure.ByTransforming<T>(...)`; custom enricher.)
-- The same template `"Order placed"` appears in 5 services. How do you tell them apart? (Category — `ILogger<MyService>`.)
+- The same template `"Order placed"` appears in 5 services. How do you tell them apart? (Category, `ILogger<MyService>`.)
 
 ## Common Mistakes
 
-- `LogInformation($"...")` — string interpolation.
-- `LogInformation("user " + id)` — concatenation; same problem.
+- `LogInformation($"...")`: string interpolation.
+- `LogInformation("user " + id)`: concatenation; same problem.
 - Logging entire entities including PII.
-- Logging at `Information` level inside a tight loop — kills storage.
-- Using `Console.WriteLine` "just for debug" — bypasses the configured logger; never makes it to the sink.
-- Forgetting to dispose log scopes — usually not a leak, but the property never gets cleared.
+- Logging at `Information` level inside a tight loop: kills storage.
+- Using `Console.WriteLine` "just for debug": bypasses the configured logger; never makes it to the sink.
+- Forgetting to dispose log scopes: usually not a leak, but the property never gets cleared.

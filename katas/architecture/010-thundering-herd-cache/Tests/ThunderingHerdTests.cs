@@ -24,7 +24,7 @@ public class ThunderingHerdTests
 
         await Task.WhenAll(tasks);
 
-        // Each one tried to fetch — naive doesn't coalesce.
+        // Each one tried to fetch: naive doesn't coalesce.
         Assert.True(cache.FetchCount > 1, $"Expected >1 fetches; got {cache.FetchCount}");
     }
 
@@ -59,7 +59,7 @@ public class ThunderingHerdTests
         await cache.GetOrFetchAsync("k", TimeSpan.FromSeconds(1), () => Task.FromResult("v1"), t0);
         Assert.Equal(1, cache.FetchCount);
 
-        // Time-shifted lookup past TTL — refetch.
+        // Time-shifted lookup past TTL: refetch.
         var t1 = t0.AddSeconds(2);
         await cache.GetOrFetchAsync("k", TimeSpan.FromSeconds(1), () => Task.FromResult("v2"), t1);
         Assert.Equal(2, cache.FetchCount);
@@ -70,7 +70,7 @@ public class ThunderingHerdTests
     {
         var cache = new XFetchCache<string>
         {
-            Beta = 5.0,    // aggressive — refresh sooner
+            Beta = 5.0,    // aggressive: refresh sooner
             AssumedComputeCost = TimeSpan.FromMilliseconds(50)
         };
         var t0 = DateTimeOffset.UtcNow;

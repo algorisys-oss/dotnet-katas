@@ -17,7 +17,7 @@ public class SalaryDb : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        // SQLite has no native decimal — store as double so ORDER BY works.
+        // SQLite has no native decimal: store as double so ORDER BY works.
         // Real DBs (SQL Server, Postgres) handle decimal natively; this conversion
         // is a SQLite-specific accommodation.
         b.Entity<Employee>().Property(e => e.Salary).HasConversion<double>();
@@ -29,7 +29,7 @@ public sealed record DepartmentSecondHighest(string Department, string Name, dec
 
 public static class WindowQueries
 {
-    // The classic "second-highest salary" — without window functions.
+    // The classic "second-highest salary": without window functions.
     // Ordered desc, skip(1), take(1). Falls down on ties (e.g., two people earn the max).
     public static Task<decimal?> SecondHighestNaiveAsync(SalaryDb db, CancellationToken ct) =>
         db.Employees

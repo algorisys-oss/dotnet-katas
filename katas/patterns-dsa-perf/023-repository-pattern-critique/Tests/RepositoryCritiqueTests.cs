@@ -37,7 +37,7 @@ public class RepositoryCritiqueTests : IAsyncLifetime
         var all = await repo.GetAllAsync(default);
 
         Assert.Equal(4, all.Count());
-        // Caller cannot do .Where(...) lazily — IEnumerable is materialised already.
+        // Caller cannot do .Where(...) lazily: IEnumerable is materialised already.
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class RepositoryCritiqueTests : IAsyncLifetime
         // 1000 + 500 + 750 = 2250 (the unshipped 2000 is excluded)
         Assert.Equal(2250m, total);
 
-        // Only the SUM result was returned from SQL — no entities materialised.
+        // Only the SUM result was returned from SQL: no entities materialised.
         Assert.Empty(db.ChangeTracker.Entries());
     }
 

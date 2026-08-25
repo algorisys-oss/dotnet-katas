@@ -50,7 +50,7 @@ public static class ApiEndpoints
         .Produces<Book>(StatusCodes.Status201Created)
         .ProducesValidationProblem();
 
-        // Deprecated endpoint — UI marks it as deprecated.
+        // Deprecated endpoint: UI marks it as deprecated.
         books.MapGet("/legacy", () => Results.Ok(new { message = "use /books instead" }))
             .WithName("LegacyList")
             .WithSummary("Old book listing endpoint (deprecated)")

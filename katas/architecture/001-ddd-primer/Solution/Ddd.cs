@@ -1,6 +1,6 @@
 namespace Solution;
 
-// VALUE OBJECT — defined by its values, not identity. Immutable. Equal by value.
+// VALUE OBJECT: defined by its values, not identity. Immutable. Equal by value.
 public sealed record Money(decimal Amount, string Currency)
 {
     public static Money Inr(decimal amount) => new(amount, "INR");
@@ -25,7 +25,7 @@ public sealed record EmailAddress
     public override string ToString() => Value;
 }
 
-// ENTITY — has stable identity. Equality by Id, not by attribute values.
+// ENTITY: has stable identity. Equality by Id, not by attribute values.
 public class Customer
 {
     public int Id { get; }
@@ -49,7 +49,7 @@ public class Customer
     public override int GetHashCode() => Id.GetHashCode();
 }
 
-// AGGREGATE — root entity that owns child entities and value objects.
+// AGGREGATE: root entity that owns child entities and value objects.
 // Outside code interacts ONLY through the aggregate root; invariants are
 // enforced inside.
 public class OrderItem

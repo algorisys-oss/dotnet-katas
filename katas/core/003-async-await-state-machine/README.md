@@ -123,7 +123,7 @@ Three state transitions matter:
 
 **State -1 (initial).** The stub calls `Start`, which calls `MoveNext` once. Execution runs synchronously until it hits the first `await`.
 
-**At the await.** The awaiter is fetched via `GetAwaiter()`. If `IsCompleted` is true (the `Task` already finished — e.g., cached DNS + HTTP/2 connection reuse + small response that came back before the JIT returned), there is **no suspension**. `GetResult()` is called directly, the method continues, and the state machine never leaves the stack. This is the fast path; the only allocation is the returned `Task<int>`.
+**At the await.** The awaiter is fetched via `GetAwaiter()`. If `IsCompleted` is true (the `Task` already finished: e.g., cached DNS + HTTP/2 connection reuse + small response that came back before the JIT returned), there is **no suspension**. `GetResult()` is called directly, the method continues, and the state machine never leaves the stack. This is the fast path; the only allocation is the returned `Task<int>`.
 
 If `IsCompleted` is false, the state machine is boxed, `_state` is set to 0 (the "resume at label 0" marker), and `AwaitUnsafeOnCompleted` registers a continuation on the awaiter. `MoveNext` returns. The caller of `FetchAndParseAsync` gets back a `Task<int>` that has not yet completed.
 
@@ -134,7 +134,7 @@ If `IsCompleted` is false, the state machine is boxed, `_state` is set to 0 (the
 ```text
 ALLOCATIONS in the happy async path (first await suspends):
 
- 1. Task<int>     from AsyncTaskMethodBuilder<int>.Task getter — returned to caller
+ 1. Task<int>     from AsyncTaskMethodBuilder<int>.Task getter: returned to caller
  2. Box of state  machine struct (once, on first suspension)
  3. Action         continuation delegate (pooled since .NET Core 2.1 in common shapes)
 
@@ -153,7 +153,7 @@ Use ValueTask only when you measure a hot path AND the API is single-await.
 
 - **Task vs ValueTask.** `ValueTask<T>` wins when the operation frequently completes synchronously (cache hit, buffered read). Cost: must be awaited at most once and must not be stored. If either rule is broken, behaviour is undefined.
 - **`ConfigureAwait(false)` on library code.** Skips the `SynchronizationContext` / `TaskScheduler` capture on the awaiter. Saves a capture + post, and avoids UI-thread deadlocks in legacy WPF / WinForms callers. Irrelevant in ASP.NET Core (no sync context), but harmless.
-- **Capturing vs hoisting.** Every local referenced after an `await` is promoted to a field on the state machine struct — it lives as long as the task. If that local is a `byte[1_000_000]`, you're keeping a megabyte alive until the task completes. Shorten scopes.
+- **Capturing vs hoisting.** Every local referenced after an `await` is promoted to a field on the state machine struct; it lives as long as the task. If that local is a `byte[1_000_000]`, you're keeping a megabyte alive until the task completes. Shorten scopes.
 - **`IAsyncEnumerable<T>` vs a `Task<IEnumerable<T>>`.** If results stream, the former suspends per-element instead of per-method and lets the consumer backpressure the producer. Costs a slightly different state-machine shape (`AsyncIteratorMethodBuilder`).
 
 ## Alternatives
@@ -175,7 +175,7 @@ Use ValueTask only when you measure a hot path AND the API is single-await.
 
 ## Follow-up Questions
 
-- Where is the continuation delegate scheduled to run — on the thread pool, the current sync context, or the captured scheduler?
+- Where is the continuation delegate scheduled to run: on the thread pool, the current sync context, or the captured scheduler?
 - If the state machine is a struct, how does it survive across `await`? Walk through the boxing call chain.
 - What happens if `int.Parse` throws? Who sees the exception, and at what point in which thread?
 - Why does `await Task.Yield()` yield even though the task it produces is never `IsCompleted`?
@@ -184,7 +184,7 @@ Use ValueTask only when you measure a hot path AND the API is single-await.
 ## Common Mistakes
 
 - Assuming "await is non-blocking" means "non-allocating". Every non-sync-complete await suspends state-machine-sized memory to the heap.
-- `async void` in library code — the state machine rethrows on a thread you don't own.
+- `async void` in library code: the state machine rethrows on a thread you don't own.
 - `.Result` on a `Task<T>` inside an `async` method because "it's already done". Blocks the current thread and can deadlock if the task's continuation wants back onto that same thread.
 - Using `Task.Run(() => await ...)` in ASP.NET Core because "async is slow". Allocates a second state machine and steals a thread pool thread for no reason.
-- Forgetting that `await` in a `catch` block creates a second state transition point — with its own hoisted locals.
+- Forgetting that `await` in a `catch` block creates a second state transition point: with its own hoisted locals.

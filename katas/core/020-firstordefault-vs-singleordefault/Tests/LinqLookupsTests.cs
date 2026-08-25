@@ -30,7 +30,7 @@ public class LinqLookupsTests
     [Fact]
     public void FirstOrDefault_does_NOT_throw_on_multiple_matches()
     {
-        // Two active users with same email (1 and a hypothetical) — pretend.
+        // Two active users with same email (1 and a hypothetical): pretend.
         var users = new[]
         {
             new User(1, "x@y.com", true),

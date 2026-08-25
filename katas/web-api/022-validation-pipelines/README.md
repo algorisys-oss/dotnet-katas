@@ -1,6 +1,6 @@
 ---
 id: web-api/022-validation-pipelines
-title: "Validation pipelines — DataAnnotations vs FluentValidation, ApiController auto-400"
+title: "Validation pipelines: DataAnnotations vs FluentValidation, ApiController auto-400"
 topic: web-api
 subtopic: validation
 difficulty: mid
@@ -15,8 +15,8 @@ estimated_minutes: 20
 
 Show two patterns:
 
-1. **DataAnnotations** + `[ApiController]` — declarative, simple, built-in.
-2. **FluentValidation** — programmatic, composable, easier to test.
+1. **DataAnnotations** + `[ApiController]`: declarative, simple, built-in.
+2. **FluentValidation.** Programmatic, composable, easier to test.
 
 Pick one and explain why teams move from DataAnnotations to FluentValidation as APIs grow.
 
@@ -53,7 +53,7 @@ app.MapPost("/users", async (RegisterUser dto, IValidator<RegisterUser> validato
 
 ## Walkthrough
 
-### DataAnnotations — the built-in option
+### DataAnnotations: the built-in option
 
 ```csharp
 public class RegisterUser
@@ -71,14 +71,14 @@ public class RegisterUser
 
 With `[ApiController]` on a controller, ASP.NET Core auto-validates and returns 400 with `ValidationProblemDetails` for invalid model state. Zero boilerplate.
 
-✅ **Built in** — no NuGet package.
-✅ **Declarative** — annotations on the model.
-✅ **`[ApiController]` integrates** — auto-400 responses.
-❌ **Limited expressiveness** — no cross-field rules without custom attributes.
-❌ **Hard to test** — annotations need a model-state validation harness.
-❌ **Mixed concerns** — domain model carries validation metadata.
+✅ **Built in.** No NuGet package.
+✅ **Declarative.** Annotations on the model.
+✅ **`[ApiController]` integrates.** Auto-400 responses.
+❌ **Limited expressiveness.** No cross-field rules without custom attributes.
+❌ **Hard to test.** Annotations need a model-state validation harness.
+❌ **Mixed concerns.** Domain model carries validation metadata.
 
-### FluentValidation — the production-grade alternative
+### FluentValidation: the production-grade alternative
 
 ```csharp
 public class RegisterUserValidator : AbstractValidator<RegisterUser>
@@ -97,14 +97,14 @@ Validators are separate classes that you can:
 - **Test**: instantiate, call `Validate(model)`, inspect errors.
 - **Extend**: per-context rules (`When(u => u.Age > 18, () => RuleFor(...))`).
 
-✅ **Cleaner separation** — validators are not on the model.
-✅ **Far more expressive** — cross-field rules, conditional rules, async validators.
-✅ **Easy unit tests** — `validator.TestValidate(input).ShouldHaveValidationErrorFor(...)`.
-✅ **Async** — call `IsCustomerAlreadyRegisteredAsync` inside a rule.
-❌ **Extra package** — `FluentValidation` + `FluentValidation.AspNetCore`.
+✅ **Cleaner separation.** Validators are not on the model.
+✅ **Far more expressive.** Cross-field rules, conditional rules, async validators.
+✅ **Easy unit tests.** `validator.TestValidate(input).ShouldHaveValidationErrorFor(...)`.
+✅ **Async.** Call `IsCustomerAlreadyRegisteredAsync` inside a rule.
+❌ **Extra package.** `FluentValidation` + `FluentValidation.AspNetCore`.
 ❌ **One more concept** to learn.
 
-### Cross-field rules — where DataAnnotations falls short
+### Cross-field rules: where DataAnnotations falls short
 
 ```csharp
 // FluentValidation:
@@ -125,7 +125,7 @@ RuleFor(u => u.Email)
     .WithMessage("email already registered");
 ```
 
-DataAnnotations doesn't support async validation cleanly. FluentValidation does — useful when validation needs to hit the DB.
+DataAnnotations doesn't support async validation cleanly. FluentValidation does: useful when validation needs to hit the DB.
 
 ### Where to register
 
@@ -156,7 +156,7 @@ ASP.NET Core has a standard error shape: `ValidationProblemDetails` (RFC 7807):
 }
 ```
 
-`Results.ValidationProblem(errors)` returns this. `[ApiController]` auto-returns it. Custom validation should produce this shape consistently across endpoints — clients can parse it once.
+`Results.ValidationProblem(errors)` returns this. `[ApiController]` auto-returns it. Custom validation should produce this shape consistently across endpoints: clients can parse it once.
 
 ### When to skip both
 
@@ -178,14 +178,14 @@ Direct checks are fine when there are 1-2 validations per endpoint. Once you hav
 A common anti-pattern: putting validation attributes on domain entities.
 
 ```csharp
-// Bad — domain entity has API/UI concerns leaking in.
+// Bad: domain entity has API/UI concerns leaking in.
 public class User
 {
     [Required, EmailAddress] public string Email { get; set; }
 }
 ```
 
-The domain entity should encapsulate business invariants in its constructor / methods. Validation attributes are for the API DTO that the controller binds — a separate type.
+The domain entity should encapsulate business invariants in its constructor / methods. Validation attributes are for the API DTO that the controller binds: a separate type.
 
 ```csharp
 public class User { ... }                              // domain entity
@@ -197,30 +197,34 @@ The API validates the request DTO; if valid, maps to a domain entity that enforc
 
 ## Tradeoffs
 
-- **DataAnnotations for tiny / CRUD-heavy** APIs.
-- **FluentValidation for richer rules, async, testability**.
-- **ProblemDetails error shape** is standard — use it.
-- **Validators on DTOs**, not domain entities.
-- **Don't mix** — pick one approach per project.
+Cross-field rules decide this one. DataAnnotations validates a property against a constant, so `[Range(13, 120)]` knows nothing about `Country`. The moment a rule reads two properties you are writing a custom `ValidationAttribute`, and the second one costs as much as the first. FluentValidation's `RuleFor(u => u.ConfirmPassword).Equal(u => u.Password)` is one line, and it is still one line at rule fifty.
+
+Testability follows from where the rules live. A validator is an ordinary class, so a unit test constructs it, calls `Validate`, and inspects the errors. No host, no model binder. DataAnnotations rules only execute inside model binding, so exercising them means building a `ValidationContext` by hand or standing up a `WebApplicationFactory`. You end up testing the framework's route to your rule rather than the rule.
+
+DataAnnotations earns its place on cost. Zero packages, zero DI registration, and `[ApiController]` already returns `ValidationProblemDetails` for you. For a CRUD controller whose rules are "required" and "max length", FluentValidation buys nothing and adds two NuGet references plus an `AddValidatorsFromAssemblyContaining` call to arrive at the same 400.
+
+The crossover sits around three ruled fields per DTO. The first async rule is not a crossover but a wall: checking whether an email is already registered needs a database round-trip, and DataAnnotations has no clean way to make one.
+
+Two of these are not tradeoffs at all. Validators belong on request DTOs rather than domain entities, and the wire shape stays `ValidationProblemDetails` whichever library you pick. A client forced to parse a different error body per endpoint is paying for your inconsistency.
 
 ## Alternatives
 
-1. **Mediatr pipeline behaviour** — runs validators before the handler. Common in CQRS codebases.
-2. **MiniValidation** library — DataAnnotations-style validation as a single call (no `[ApiController]` magic needed in minimal APIs).
-3. **Custom attributes** for DataAnnotations — works but verbose.
+1. **Mediatr pipeline behaviour.** Runs validators before the handler. Common in CQRS codebases.
+2. **MiniValidation** library: DataAnnotations-style validation as a single call (no `[ApiController]` magic needed in minimal APIs).
+3. **Custom attributes** for DataAnnotations: works but verbose.
 4. **Ardalis.GuardClauses** for invariants in domain code (different layer).
 
 ## Follow-up Questions
 
 - Where should phone-number format validation live: DTO validator or domain entity?
-- An async validator hits the DB on every keystroke (autocomplete). Bad? (Yes — debounce on the client; only validate on submit.)
+- An async validator hits the DB on every keystroke (autocomplete). Bad? (Yes, debounce on the client; only validate on submit.)
 - A test sends an empty body. What does `[ApiController]` return? (400 with body-malformed error.)
 - Why is `Results.ValidationProblem(errors)` better than `Results.BadRequest(string)`? (Structured; clients can parse per-field.)
 
 ## Common Mistakes
 
-- **Two systems running** — DataAnnotations on the model, FluentValidation in services. Errors duplicate.
-- **Validation logic in the controller** — should be in the validator.
-- **Throwing exceptions for validation** — slow, wrong shape; return 400 cleanly.
-- **No structured error shape** — clients parse strings.
-- **Async validation of every keystroke** — DB load.
+- **Two systems running.** DataAnnotations on the model, FluentValidation in services. Errors duplicate.
+- **Validation logic in the controller.** Should be in the validator.
+- **Throwing exceptions for validation.** Slow, wrong shape; return 400 cleanly.
+- **No structured error shape.** Clients parse strings.
+- **Async validation of every keystroke.** DB load.

@@ -1,13 +1,13 @@
 namespace Solution;
 
-// Default class — `==` and `.Equals()` both compare references.
+// Default class: `==` and `.Equals()` both compare references.
 public class CustomerDefault
 {
     public int Id { get; set; }
     public string Email { get; set; } = "";
 }
 
-// Custom equality — overrides Equals + GetHashCode + ==/!= operators.
+// Custom equality: overrides Equals + GetHashCode + ==/!= operators.
 // Treat two customers as equal if their Ids match.
 public class CustomerById : IEquatable<CustomerById>
 {
@@ -28,10 +28,10 @@ public class CustomerById : IEquatable<CustomerById>
     public static bool operator !=(CustomerById? a, CustomerById? b) => !(a == b);
 }
 
-// Record — value equality for FREE: == and Equals compare every property.
+// Record: value equality for FREE: == and Equals compare every property.
 public record CustomerRecord(int Id, string Email);
 
-// Struct — built-in value equality via reflection. Slow but correct.
+// Struct: built-in value equality via reflection. Slow but correct.
 public struct PointStruct
 {
     public int X;

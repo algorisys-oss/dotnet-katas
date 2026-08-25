@@ -57,7 +57,7 @@ public static class ProductApi
 
     public static void MapEndpoints(IEndpointRouteBuilder app)
     {
-        // GET — read; idempotent and safe (no state change).
+        // GET: read; idempotent and safe (no state change).
         app.MapGet("/products", (ProductStore store) => Results.Ok(store.List()));
 
         app.MapGet("/products/{id:int}", (int id, ProductStore store) =>
@@ -66,7 +66,7 @@ public static class ProductApi
             return p is null ? Results.NotFound() : Results.Ok(p);
         });
 
-        // POST — create. Returns 201 Created with Location header.
+        // POST: create. Returns 201 Created with Location header.
         // NOT idempotent: same request twice creates two products with different IDs.
         app.MapPost("/products", (ProductCreate dto, ProductStore store) =>
         {
@@ -86,7 +86,7 @@ public static class ProductApi
             return Results.Created($"/products/{created.Id}", created);
         });
 
-        // PUT — replace. Idempotent: same body sent twice produces same final state.
+        // PUT: replace. Idempotent: same body sent twice produces same final state.
         // 200 OK if replaced, 404 if not found, 204 also acceptable.
         app.MapPut("/products/{id:int}", (int id, ProductUpdate dto, ProductStore store) =>
         {
@@ -94,7 +94,7 @@ public static class ProductApi
             return Results.Ok(store.Get(id));
         });
 
-        // PATCH — partial update. Idempotent for same patch body, but conceptually
+        // PATCH: partial update. Idempotent for same patch body, but conceptually
         // "merge these specific fields", not "replace the whole thing".
         app.MapPatch("/products/{id:int}", (int id, ProductPatch dto, ProductStore store) =>
         {
@@ -102,7 +102,7 @@ public static class ProductApi
             return Results.Ok(store.Get(id));
         });
 
-        // DELETE — remove. Idempotent: deleting twice returns 404 the second time
+        // DELETE: remove. Idempotent: deleting twice returns 404 the second time
         // (or 204; both are valid choices).
         app.MapDelete("/products/{id:int}", (int id, ProductStore store) =>
         {

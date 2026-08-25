@@ -1,6 +1,6 @@
 ---
 id: core/010-reflection-vs-expression-trees
-title: "Same dynamic property access — reflection, expression trees, source generators. Pick one and explain"
+title: "Same dynamic property access: reflection, expression trees, source generators. Pick one and explain"
 topic: core
 subtopic: reflection
 difficulty: mid
@@ -36,7 +36,7 @@ Pick one. Explain the runtime cost difference, the developer ergonomics, and whe
 
 ## Clarifying Questions
 
-- How hot is this — 100 rows/sec or 100k? Different cost-curve regimes.
+- How hot is this: 100 rows/sec or 100k? Different cost-curve regimes.
 - Do we need `set` as well, or only `get`?
 - Are property names known at compile time, or are they runtime input (e.g. user-supplied)?
 - Is AOT a target? AOT bans `Expression.Compile`.
@@ -139,16 +139,16 @@ Compile cost amortisation:
 ```text
                 Compile        Steady     Break-even vs reflection
                 cost           cost
-  Reflection    0              250 ns     —
+  Reflection    0              250 ns     :
   Expression   ~1ms = 1M ns    25 ns      ~4500 calls
   Source-gen   build-time      5 ns       1 call (the build cost is shared)
 ```
 
 **When to pick what.**
 
-- **Reflection** — you don't care about hot-path perf, the property names are highly dynamic, code is one-off. Admin tools, debug dumpers, configuration loaders.
-- **Expression trees** — names are runtime-discovered but the *set* is bounded; you'll call each compiled delegate thousands of times. ORMs, serialisers, AutoMapper, Dapper, EF Core.
-- **Source generator** — properties are known at compile time and perf matters. AOT scenarios. Modern serialisers (`System.Text.Json` source gen, Mapperly, MediatR source-gen). Best ergonomics for the consumer; harder to author.
+- **Reflection.** You don't care about hot-path perf, the property names are highly dynamic, code is one-off. Admin tools, debug dumpers, configuration loaders.
+- **Expression trees.** Names are runtime-discovered but the *set* is bounded; you'll call each compiled delegate thousands of times. ORMs, serialisers, AutoMapper, Dapper, EF Core.
+- **Source generator.** Properties are known at compile time and perf matters. AOT scenarios. Modern serialisers (`System.Text.Json` source gen, Mapperly, MediatR source-gen). Best ergonomics for the consumer; harder to author.
 
 ## Tradeoffs
 
@@ -160,23 +160,23 @@ Compile cost amortisation:
 
 ## Alternatives
 
-1. **`DynamicMethod` + `ILGenerator`** — emit IL by hand. Slightly faster compile than expression trees, but you write IL. Niche.
-2. **`FastMember`** (NuGet) — packaged expression-tree caching for accessors. Mature, used by Dapper.
-3. **`Reflection.Emit` for set-once builders** — when you need both get and set with maximum control. Required for some serialisers.
-4. **`MethodInfo.CreateDelegate<T>()`** — turn a `MethodInfo` into a typed delegate without expression trees. Good middle ground for reflection-heavy code that has the `MethodInfo` cached.
+1. **`DynamicMethod` + `ILGenerator`**: emit IL by hand. Slightly faster compile than expression trees, but you write IL. Niche.
+2. **`FastMember`** (NuGet): packaged expression-tree caching for accessors. Mature, used by Dapper.
+3. **`Reflection.Emit` for set-once builders.** When you need both get and set with maximum control. Required for some serialisers.
+4. **`MethodInfo.CreateDelegate<T>()`**: turn a `MethodInfo` into a typed delegate without expression trees. Good middle ground for reflection-heavy code that has the `MethodInfo` cached.
 
 ## Follow-up Questions
 
 - What does `Expression.Compile()` actually emit, in IL terms? How is it different from JIT-compiled C#?
-- For value-type properties, where does the boxing happen — in the expression tree or the call site?
+- For value-type properties, where does the boxing happen: in the expression tree or the call site?
 - Why does `Expression.Compile()` fail under AOT? What does `Expression.Lambda<T>(...).CompileToMethod` do differently?
 - How would you implement a *setter* version? What's the difference for `init`-only properties?
 - Can a source generator emit code that uses unsafe pointers to access fields directly? When would that be appropriate?
 
 ## Common Mistakes
 
-- Calling `Expression.Compile` per request — turns a fast path into a slow path.
-- Using reflection inside a tight loop because it "looks fine" — measure.
+- Calling `Expression.Compile` per request: turns a fast path into a slow path.
+- Using reflection inside a tight loop because it "looks fine": measure.
 - Caching keyed by `propertyName` only, ignoring the type. Two `T`s with same property name share a delegate that crashes when invoked.
-- Assuming source generators are always faster — for one-off operations, the build-time cost can dwarf the savings.
+- Assuming source generators are always faster: for one-off operations, the build-time cost can dwarf the savings.
 - Falling back to reflection in AOT scenarios without knowing it'll throw at runtime. Test under PublishAot.

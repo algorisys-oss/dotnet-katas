@@ -19,7 +19,7 @@ public interface IClock
     DateTimeOffset UtcNow { get; }
 }
 
-// The class under test — depends on three external collaborators.
+// The class under test: depends on three external collaborators.
 // All collaborators are interfaces, which makes them mockable.
 public class OrderShipper
 {

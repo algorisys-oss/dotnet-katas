@@ -2,7 +2,7 @@ namespace Solution;
 
 public static class CollectionDemo
 {
-    // Array — fixed size, contiguous memory, fastest indexed access.
+    // Array: fixed size, contiguous memory, fastest indexed access.
     public static int SumArray(int[] arr)
     {
         int total = 0;
@@ -10,7 +10,7 @@ public static class CollectionDemo
         return total;
     }
 
-    // List<T> — backed by a growable T[]. O(1) Add amortised, O(1) [i] access.
+    // List<T>: backed by a growable T[]. O(1) Add amortised, O(1) [i] access.
     public static List<int> BuildList(int n)
     {
         var list = new List<int>();
@@ -18,7 +18,7 @@ public static class CollectionDemo
         return list;
     }
 
-    // Dictionary<TKey, TValue> — hash table. O(1) Add/Lookup amortised.
+    // Dictionary<TKey, TValue>: hash table. O(1) Add/Lookup amortised.
     public static Dictionary<string, int> CountWords(IEnumerable<string> words)
     {
         var counts = new Dictionary<string, int>();
@@ -27,7 +27,7 @@ public static class CollectionDemo
         return counts;
     }
 
-    // HashSet<T> — uniqueness check in O(1). Membership only, no count.
+    // HashSet<T>: uniqueness check in O(1). Membership only, no count.
     public static HashSet<int> Distinct(IEnumerable<int> values) => new(values);
 
     public static bool HasDuplicate(IEnumerable<int> values)

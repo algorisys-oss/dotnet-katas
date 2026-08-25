@@ -8,7 +8,7 @@ namespace Solution;
 
 public sealed record Greeting(string Message);
 
-// Real production code — services + middleware + endpoints.
+// Real production code: services + middleware + endpoints.
 public interface IClock
 {
     DateTimeOffset Now { get; }

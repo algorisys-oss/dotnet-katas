@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/001-thread-safe-singleton
-title: "Implement a thread-safe singleton in C# — five ways, rank them"
+title: "Implement a thread-safe singleton in C#: five ways, rank them"
 topic: patterns-dsa-perf
 subtopic: patterns
 difficulty: mid
@@ -45,7 +45,7 @@ public sealed class V2_StaticCtor
     private V2_StaticCtor() { }
 }
 
-// 3. Lazy<T> — laziness with BeforeFieldInit-safe semantics. Default mode is
+// 3. Lazy<T>: laziness with BeforeFieldInit-safe semantics. Default mode is
 //    LazyThreadSafetyMode.ExecutionAndPublication: thread-safe, one execution wins.
 public sealed class V3_Lazy
 {
@@ -54,7 +54,7 @@ public sealed class V3_Lazy
     private V3_Lazy() { }
 }
 
-// 4. Double-checked locking with volatile — legacy pattern, mostly historical on .NET.
+// 4. Double-checked locking with volatile: legacy pattern, mostly historical on .NET.
 public sealed class V4_DoubleCheck
 {
     private static volatile V4_DoubleCheck? _instance;
@@ -76,7 +76,7 @@ public sealed class V4_DoubleCheck
     private V4_DoubleCheck() { }
 }
 
-// 5. Eager-init via generic holder. "Lazy through type system" — the nested class
+// 5. Eager-init via generic holder. "Lazy through type system": the nested class
 //    is only initialized when someone accesses .Instance.
 public sealed class V5_NestedHolder
 {
@@ -95,7 +95,7 @@ public sealed class V5_NestedHolder
 
 The CLR runs a type initializer (static constructor or static field initializer) exactly once, ever, per type per AppDomain, and it blocks every other thread trying to use the type until it finishes. That's `beforefieldinit` semantics with one wrinkle: if you declare a `static` constructor explicitly, initialization is deferred until "just before first use of any member". Without an explicit `static` ctor, the CLR may init eagerly as an optimisation.
 
-**V1 is the simplest** because `static readonly V1 Instance = new V1();` is a field initializer — the CLR guarantees exactly-once execution, thread-safe, atomic publication. No locks, no volatile, no double-check, no `Lazy<T>`. One line.
+**V1 is the simplest** because `static readonly V1 Instance = new V1();` is a field initializer: the CLR guarantees exactly-once execution, thread-safe, atomic publication. No locks, no volatile, no double-check, no `Lazy<T>`. One line.
 
 ```text
 CLR type initialization (simplified):
@@ -113,41 +113,41 @@ Thread B: touches V1.Instance concurrently
   └─ release lock
 ```
 
-**V4's historical importance.** Pre-Java-5 and pre-ECMA-335-2.0, the memory model did not guarantee that a non-null `_instance` you saw meant its constructor had *completed* — you could get a reference to a partially-initialized object. `volatile` + double-check fixed it by erecting memory fences. On modern .NET (ECMA-335 §12.6.6 on locks; CLR 2.0+), a non-volatile write inside a `lock` is safe without `volatile`, but most implementations keep `volatile` anyway as belt-and-braces.
+**V4's historical importance.** Pre-Java-5 and pre-ECMA-335-2.0, the memory model did not guarantee that a non-null `_instance` you saw meant its constructor had *completed*; you could get a reference to a partially-initialized object. `volatile` + double-check fixed it by erecting memory fences. On modern .NET (ECMA-335 §12.6.6 on locks; CLR 2.0+), a non-volatile write inside a `lock` is safe without `volatile`, but most implementations keep `volatile` anyway as belt-and-braces.
 
-**V3 with `Lazy<T>`.** `LazyThreadSafetyMode.ExecutionAndPublication` (the default) means: the factory delegate runs at most once; other threads block until it finishes; the result is published with release-semantics. `PublicationOnly` allows multiple executions but still publishes the first result atomically. `None` is single-threaded — a bug waiting to happen.
+**V3 with `Lazy<T>`.** `LazyThreadSafetyMode.ExecutionAndPublication` (the default) means: the factory delegate runs at most once; other threads block until it finishes; the result is published with release-semantics. `PublicationOnly` allows multiple executions but still publishes the first result atomically. `None` is single-threaded: a bug waiting to happen.
 
 **Why V1 beats V4 on perf.** V1 has a single unconditional load after class initialization. V4 has an extra null-check before the method call, and under race the `lock` adds ~30 ns on the first call. The cost compounds because V4's pattern tempts you to write it for every singleton, at every call site.
 
-**DI makes all of this academic.** If the type is a singleton because "there should only be one", register it with the DI container (`services.AddSingleton<IFoo, Foo>()`). The container gives you testability (replace with a fake), construction logic (constructor injection), and disposability (container disposes on shutdown). The `Instance` property pattern is appropriate only when there's no DI container around — in small console apps, library entry points, or tight embedded scenarios.
+**DI makes all of this academic.** If the type is a singleton because "there should only be one", register it with the DI container (`services.AddSingleton<IFoo, Foo>()`). The container gives you testability (replace with a fake), construction logic (constructor injection), and disposability (container disposes on shutdown). The `Instance` property pattern is appropriate only when there's no DI container around: in small console apps, library entry points, or tight embedded scenarios.
 
 ## Tradeoffs
 
-- **V1** — minimal, fast, eager (may init earlier than strictly needed). Ship this by default.
-- **V3** — explicit laziness. Slight overhead (the `Lazy<T>` wrapper). Useful when the ctor is expensive and you genuinely don't want it running at class-load time.
-- **V5** — nested-class trick. Same laziness as V3 without the wrapper allocation. Less idiomatic; people read it twice.
-- **V4** — pedagogy only. Don't ship.
-- **DI-registered singleton** — recommended for anything beyond a utility. Testability is the win.
+- **V1.** Minimal, fast, eager (may init earlier than strictly needed). Ship this by default.
+- **V3.** Explicit laziness. Slight overhead (the `Lazy<T>` wrapper). Useful when the ctor is expensive and you genuinely don't want it running at class-load time.
+- **V5.** Nested-class trick. Same laziness as V3 without the wrapper allocation. Less idiomatic; people read it twice.
+- **V4.** Pedagogy only. Don't ship.
+- **DI-registered singleton.** Recommended for anything beyond a utility. Testability is the win.
 
 ## Alternatives
 
-1. **`System.Threading.LazyInitializer.EnsureInitialized<T>`** — for lazy-init of a field without a wrapper object. Useful inside larger classes, not as a singleton pattern.
-2. **Monostate pattern** — no instance, all static state. Fine for pure utility types. Tests can't isolate; don't use for anything with state.
-3. **Dependency-injected scoped/transient** — if "only one should exist per scope", use Scoped, not singleton. The bug you're often trying to fix is "why do I need to share this globally?"
-4. **Module initializer (.NET 5+)** — `[ModuleInitializer]` method runs once per module load. Rare, but useful for registering type converters / logging on app start.
+1. **`System.Threading.LazyInitializer.EnsureInitialized<T>`**: for lazy-init of a field without a wrapper object. Useful inside larger classes, not as a singleton pattern.
+2. **Monostate pattern.** No instance, all static state. Fine for pure utility types. Tests can't isolate; don't use for anything with state.
+3. **Dependency-injected scoped/transient.** If "only one should exist per scope", use Scoped, not singleton. The bug you're often trying to fix is "why do I need to share this globally?"
+4. **Module initializer (.NET 5+)**: `[ModuleInitializer]` method runs once per module load. Rare, but useful for registering type converters / logging on app start.
 
 ## Follow-up Questions
 
 - If `V1.Instance` is accessed from a static constructor of another type that is itself being initialized, what happens? (Hint: CLR init graphs can deadlock; show why.)
 - Explain what `beforefieldinit` changes. When does it matter for observable behaviour?
-- Show a singleton that must throw a specific exception if the constructor fails. Which variant suits it? (V2 — explicit static ctor can re-throw the `TypeInitializationException` wrapper.)
+- Show a singleton that must throw a specific exception if the constructor fails. Which variant suits it? (V2, explicit static ctor can re-throw the `TypeInitializationException` wrapper.)
 - Why does a singleton with `IDisposable` rarely make sense?
-- How would you reset a singleton for testing without using DI? (Answer: you shouldn't — but reflection + `RuntimeHelpers.RunClassConstructor` is how people do it.)
+- How would you reset a singleton for testing without using DI? (Answer: you shouldn't, but reflection + `RuntimeHelpers.RunClassConstructor` is how people do it.)
 
 ## Common Mistakes
 
-- Using `static` for a type that actually needs instance state — you've invented a singleton without the name, and it's not testable.
+- Using `static` for a type that actually needs instance state: you've invented a singleton without the name, and it's not testable.
 - Writing `V4` from muscle memory when `V1` would do.
-- Adding `[ThreadStatic]` to singletons "for safety". `[ThreadStatic]` gives you one instance per thread — exactly the opposite of a singleton.
+- Adding `[ThreadStatic]` to singletons "for safety". `[ThreadStatic]` gives you one instance per thread: exactly the opposite of a singleton.
 - Exposing a singleton in a library. Your library users can't fake it in tests.
 - Making the singleton mutable. Now every concurrent read/write needs its own synchronisation, and the "singleton" part of the pattern gave you nothing.

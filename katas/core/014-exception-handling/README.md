@@ -21,9 +21,9 @@ Build a `FundsTransfer` class that demonstrates all three. Show four ways to han
 
 ## Clarifying Questions
 
-- Should the custom exception carry domain data (amounts, account IDs)? Yes — that's why custom exceptions exist.
+- Should the custom exception carry domain data (amounts, account IDs)? Yes: that's why custom exceptions exist.
 - Do we need to preserve the original cause when rethrowing? Almost always yes.
-- Should we throw or return a result for "expected" failures like overdraw? Depends — discussed below.
+- Should we throw or return a result for "expected" failures like overdraw? Depends: discussed below.
 - Are exception filters (`catch (X) when (...)`) on syllabus? Yes, .NET 6+ standard.
 
 ## Solution
@@ -62,22 +62,22 @@ public void Transfer(decimal amount)
 The four rethrow patterns:
 
 ```csharp
-// 1. WRONG — resets the stack trace to this catch line.
+// 1. WRONG: resets the stack trace to this catch line.
 catch (Exception ex) { throw ex; }
 
-// 2. RIGHT — preserves the original stack trace.
+// 2. RIGHT: preserves the original stack trace.
 catch (Exception) { /* log */ throw; }
 
-// 3. WRAP — replace with a higher-level exception, but keep the cause.
+// 3. WRAP: replace with a higher-level exception, but keep the cause.
 catch (Exception ex) { throw new InvalidOperationException("Transfer failed", ex); }
 
-// 4. FILTER — only catch when a condition holds.
+// 4. FILTER: only catch when a condition holds.
 catch (InsufficientBalanceException ex) when (ex.RequestedAmount > 1_00_000) { ... }
 ```
 
 ## Walkthrough
 
-### `try / catch / finally` — what runs and when
+### `try / catch / finally`: what runs and when
 
 ```text
 try
@@ -94,7 +94,7 @@ catch (Exception ex)
 }
 finally
 {
-    cleanup();        // (d) ALWAYS runs — exceptions or not
+    cleanup();        // (d) ALWAYS runs: exceptions or not
 }
 ```
 
@@ -103,7 +103,7 @@ finally
 - ✅ When `try` finishes normally.
 - ✅ When `try` throws and a `catch` handles it.
 - ✅ When `try` throws and **no** `catch` handles it (the exception still propagates after `finally` runs).
-- ✅ When `try` does `return` early — `finally` still runs before the function exits.
+- ✅ When `try` does `return` early: `finally` still runs before the function exits.
 
 `finally` does **not** run in three rare cases: process kill (`Environment.FailFast`, `kill -9`), stack overflow, or a corrupted-state exception in older .NET Framework. For 99% of code, treat `finally` as guaranteed.
 
@@ -128,7 +128,7 @@ WITH `throw;`:
 
 Bare `throw;` rethrows the *same* exception with the original stack intact. Always prefer it. The only time you should use `throw new XxxException(...)` is when you're deliberately wrapping with a higher-level exception (and you should pass the original as the inner exception to preserve the cause).
 
-### Custom exceptions — when worth the trouble
+### Custom exceptions: when worth the trouble
 
 Use a custom exception when:
 
@@ -138,19 +138,19 @@ Use a custom exception when:
 
 Don't create a custom exception when:
 
-- The standard one fits — `ArgumentException`, `ArgumentNullException`, `InvalidOperationException`, `NotSupportedException`, `KeyNotFoundException`.
-- The condition is *expected* and not exceptional. For "did the user enter a valid amount?", return a `Result` or `bool`, don't throw — exceptions are for *unexpected* situations and have measurable cost (~5–50µs each).
+- The standard one fits: `ArgumentException`, `ArgumentNullException`, `InvalidOperationException`, `NotSupportedException`, `KeyNotFoundException`.
+- The condition is *expected* and not exceptional. For "did the user enter a valid amount?", return a `Result` or `bool`, don't throw: exceptions are for *unexpected* situations and have measurable cost (~5–50µs each).
 
-### Exception filters — `catch (X) when (predicate)`
+### Exception filters: `catch (X) when (predicate)`
 
 ```csharp
 catch (InsufficientBalanceException ex) when (ex.RequestedAmount > 1_00_000) { ... }
 catch (InsufficientBalanceException) { ... }   // smaller amounts go here
 ```
 
-Filters run *before* the catch block. If the predicate returns false, the catch is skipped and the exception keeps propagating to the next handler. This is more efficient than catching, checking, and rethrowing — because the stack hasn't been unwound yet, debuggers can still inspect the original throw site.
+Filters run *before* the catch block. If the predicate returns false, the catch is skipped and the exception keeps propagating to the next handler. This is more efficient than catching, checking, and rethrowing, because the stack hasn't been unwound yet, debuggers can still inspect the original throw site.
 
-### Exception cost — measure before adopting "throw for control flow"
+### Exception cost: measure before adopting "throw for control flow"
 
 Throwing in .NET has real cost. On the broken-fast-path (no debugger attached, JIT'd):
 
@@ -169,24 +169,24 @@ That's fine for genuine errors. It's a problem if you throw on every other reque
 
 ## Alternatives
 
-1. **Result types** — `Result<T, Error>`, `OneOf<Success, Failure>`. Errors as values, no throw. Functional style; common in F# / Rust influences.
-2. **Try-pattern** — `bool TryParse(string s, out int value)` — return false instead of throwing for "expected miss" cases. Idiomatic in BCL.
-3. **Global exception handler middleware** in ASP.NET Core (`UseExceptionHandler`) — catch unhandled exceptions at the request boundary and return JSON-shaped errors.
-4. **Polly retry / circuit breaker policies** — for transient failures (HTTP timeouts, DB deadlocks), wrap the call in a Polly policy that retries with backoff.
+1. **Result types.** `Result<T, Error>`, `OneOf<Success, Failure>`. Errors as values, no throw. Functional style; common in F# / Rust influences.
+2. **Try-pattern.** `bool TryParse(string s, out int value)`: return false instead of throwing for "expected miss" cases. Idiomatic in BCL.
+3. **Global exception handler middleware** in ASP.NET Core (`UseExceptionHandler`): catch unhandled exceptions at the request boundary and return JSON-shaped errors.
+4. **Polly retry / circuit breaker policies.** For transient failures (HTTP timeouts, DB deadlocks), wrap the call in a Polly policy that retries with backoff.
 
 ## Follow-up Questions
 
 - What's the difference between `Exception.Message` and `Exception.ToString()`? Which one should you log?
 - How do you write your own exception that survives JSON serialisation across a Web API boundary?
-- A `try { } finally { return 5; }` — what happens if the try also returns? What if it throws? (CS0162-ish — finally's return swallows everything; the compiler warns.)
+- A `try { } finally { return 5; }`: what happens if the try also returns? What if it throws? (CS0162-ish, finally's return swallows everything; the compiler warns.)
 - What's the difference between `ArgumentException` and `ArgumentNullException`?
 - When should you use `[Serializable]` on a custom exception? (Pre-.NET 5: yes for cross-AppDomain. Post-.NET 5: rarely matters.)
 
 ## Common Mistakes
 
-- `throw ex;` instead of `throw;` — kills the stack trace.
-- Empty `catch (Exception) { }` — silences errors so production breaks invisibly.
-- Throwing exceptions for routine validation (e.g., user typed wrong password) — slow and noisy in logs.
-- Catching the wrong exception type — `catch (Exception)` when you only know how to handle one specific type.
-- Forgetting that `finally` runs after `return` inside `try` — easy to get cleanup ordering wrong.
-- Custom exceptions inheriting from `ApplicationException` — that's a deprecated pattern. Inherit from `Exception` directly.
+- `throw ex;` instead of `throw;`: kills the stack trace.
+- Empty `catch (Exception) { }`: silences errors so production breaks invisibly.
+- Throwing exceptions for routine validation (e.g., user typed wrong password): slow and noisy in logs.
+- Catching the wrong exception type: `catch (Exception)` when you only know how to handle one specific type.
+- Forgetting that `finally` runs after `return` inside `try`: easy to get cleanup ordering wrong.
+- Custom exceptions inheriting from `ApplicationException`: that's a deprecated pattern. Inherit from `Exception` directly.

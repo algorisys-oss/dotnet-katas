@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/009-lowest-common-ancestor
-title: "Find the lowest common ancestor of two nodes — and explain why the BST version is much faster"
+title: "Find the lowest common ancestor of two nodes, and explain why the BST version is much faster"
 topic: patterns-dsa-perf
 subtopic: trees
 difficulty: mid
@@ -59,7 +59,7 @@ public static TreeNode? InBst(TreeNode? root, int p, int q)
     return null;
 }
 
-// General tree: post-order — propagate the found node up.
+// General tree: post-order: propagate the found node up.
 public static TreeNode? InBinaryTree(TreeNode? root, TreeNode p, TreeNode q)
 {
     if (root is null || root == p || root == q) return root;
@@ -72,7 +72,7 @@ public static TreeNode? InBinaryTree(TreeNode? root, TreeNode p, TreeNode q)
 
 ## Walkthrough
 
-**BST version.** The BST invariant lets you decide direction at each level: if both target values are smaller than the current node, go left; if both are bigger, go right; otherwise, the current node is the split point — it must be the LCA, because going either direction would skip one of the targets.
+**BST version.** The BST invariant lets you decide direction at each level: if both target values are smaller than the current node, go left; if both are bigger, go right; otherwise, the current node is the split point; it must be the LCA, because going either direction would skip one of the targets.
 
 ```text
 Find LCA(3, 5) in:
@@ -93,7 +93,7 @@ This is `O(h)` time. For a balanced BST, `h = log n`. For a degenerate (sorted-i
 - `p` or `q` if it contains exactly one,
 - *the LCA* if it contains both (and the LCA was already found inside this subtree).
 
-The trick is that the moment a node sees both children return non-null, that node *is* the LCA — it's the lowest one that "sees" both targets through its subtrees. If only one child returns non-null, propagate that up; the LCA is somewhere higher.
+The trick is that the moment a node sees both children return non-null, that node *is* the LCA: it's the lowest one that "sees" both targets through its subtrees. If only one child returns non-null, propagate that up; the LCA is somewhere higher.
 
 ```text
 LCA(7, 4) in:                   p=7 q=4
@@ -107,20 +107,20 @@ LCA(7, 4) in:                   p=7 q=4
                                   - 3 sees {7, 4} from L,R → returns 3   ← LCA
 ```
 
-The "ancestor of the other" case falls out: if `p` is an ancestor of `q`, then walking up from `q` we hit `p`, and the recursion at `p` returns `p` directly (the early-exit `if root == p`). The other branch returns `null`. So `p` propagates all the way up — which is correct, since LCA(p, descendant-of-p) = p.
+The "ancestor of the other" case falls out: if `p` is an ancestor of `q`, then walking up from `q` we hit `p`, and the recursion at `p` returns `p` directly (the early-exit `if root == p`). The other branch returns `null`. So `p` propagates all the way up, which is correct, since LCA(p, descendant-of-p) = p.
 
 ## Tradeoffs
 
 - **BST version is dramatically simpler and faster** when the BST invariant holds. Don't write the general version when the BST one applies.
-- **Recursion vs iteration:** the general version's recursion mirrors the algorithm cleanly. An iterative version requires building a parent map (DFS to find `p` and `q`, then walk up sets) — more code, same big-O.
+- **Recursion vs iteration:** the general version's recursion mirrors the algorithm cleanly. An iterative version requires building a parent map (DFS to find `p` and `q`, then walk up sets): more code, same big-O.
 - **Parent pointers** turn this into a linked-list intersection problem: two pointers, advance the longer first to align, then advance both until they meet. O(h) time, O(1) space.
 - **Multiple queries** on a static tree: precompute Euler tour + range minimum query (RMQ) for O(1) LCA per query after O(n log n) preprocessing. Only worth it for ≥ ~1000 queries.
 
 ## Alternatives
 
 1. **Path-from-root approach.** Find paths to both nodes, then walk both lists in parallel until they diverge. Easy to explain, O(n) time, O(h) extra memory for the path lists.
-2. **Tarjan's offline LCA** — for batch queries, with union-find. O((n+q) α(n)) total. Senior-level whiteboard topic.
-3. **Eulerian tour + sparse table for RMQ** — O(1) per query, O(n log n) preprocessing. Standard competitive programming.
+2. **Tarjan's offline LCA.** For batch queries, with union-find. O((n+q) α(n)) total. Senior-level whiteboard topic.
+3. **Eulerian tour + sparse table for RMQ.** O(1) per query, O(n log n) preprocessing. Standard competitive programming.
 
 ## Follow-up Questions
 

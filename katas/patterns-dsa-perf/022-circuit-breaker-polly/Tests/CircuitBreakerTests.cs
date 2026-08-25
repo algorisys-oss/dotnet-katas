@@ -18,10 +18,10 @@ public class CircuitBreakerTests
 
         Assert.Equal(3, svc.Calls);
 
-        // 4th call short-circuits — circuit is open. Polly throws BrokenCircuitException
+        // 4th call short-circuits: circuit is open. Polly throws BrokenCircuitException
         // WITHOUT calling the service.
         await Assert.ThrowsAsync<BrokenCircuitException>(() => client.CallAsync());
-        Assert.Equal(3, svc.Calls);   // not incremented — circuit blocked the call
+        Assert.Equal(3, svc.Calls);   // not incremented: circuit blocked the call
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class CircuitBreakerTests
 
         await Task.Delay(1100);
 
-        // Half-open trial fails — service still down.
+        // Half-open trial fails: service still down.
         await Assert.ThrowsAsync<HttpRequestException>(() => client.CallAsync());
         Assert.Equal(CircuitState.Open, client.LastObservedState);
 

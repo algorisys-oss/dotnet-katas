@@ -1,6 +1,6 @@
 ---
 id: architecture/012-domain-vs-integration-events
-title: "Domain events vs integration events — what fires where"
+title: "Domain events vs integration events: what fires where"
 topic: architecture
 subtopic: events
 difficulty: senior
@@ -25,7 +25,7 @@ Then explain why mixing them is the canonical mistake.
 
 ## Walkthrough
 
-### The two event types — what changes between them
+### The two event types: what changes between them
 
 ```text
 Domain events:
@@ -43,15 +43,15 @@ Integration events:
   Travel via queue / event bus.
   Eventually consistent.
   Names are part of a stable cross-team contract.
-  Schema versioning matters — old subscribers must keep working.
+  Schema versioning matters: old subscribers must keep working.
   Subscribers: other services you don't control.
 ```
 
-A domain event is "I, the aggregate, just did this — anyone in this service who cares can react". An integration event is "the world outside this service should know that something it cares about happened."
+A domain event is "I, the aggregate, just did this: anyone in this service who cares can react". An integration event is "the world outside this service should know that something it cares about happened."
 
 ### Why they're different shapes
 
-Domain events tend to be **fine-grained** — one per business action:
+Domain events tend to be **fine-grained**: one per business action:
 
 ```csharp
 OrderPlaced(OrderId, Total)
@@ -59,7 +59,7 @@ PaymentReceived(OrderId, Amount, Method)
 OrderShipped(OrderId, Carrier, TrackingNumber)
 ```
 
-Integration events are **coarser** and **denormalised** — they include enough info that consumers don't have to call back to query state:
+Integration events are **coarser** and **denormalised**; they include enough info that consumers don't have to call back to query state:
 
 ```csharp
 OrderPlacedIntegration(
@@ -73,7 +73,7 @@ OrderPlacedIntegration(
 
 The kata's `OrderPlacedIntegration` includes `CustomerEmail` for that reason. Downstream services (email, fulfilment, CRM) can act without a callback into the order service.
 
-### The bridge — domain → integration
+### The bridge: domain → integration
 
 ```csharp
 public class OrderPlacedToIntegrationBridge : IDomainHandler<OrderPlaced>
@@ -118,7 +118,7 @@ Problems:
 
 The bridge is a deliberate boundary: internal events evolve freely; external events are stable contracts.
 
-### Transactional outbox — the safe handoff
+### Transactional outbox: the safe handoff
 
 Publishing to a bus from the same process that committed the DB change has a famous failure mode (see `patterns-dsa-perf/024-outbox-pattern`):
 
@@ -167,27 +167,27 @@ The version in the name signals "this is a contract; it has revisions". Subscrib
 
 ### What to put in domain events
 
-✅ **The aggregate id** — required.
-✅ **The minimum data needed by in-process handlers** — total, status, etc.
-✅ **Timestamp** — when the event was raised.
+✅ **The aggregate id.** Required.
+✅ **The minimum data needed by in-process handlers.** Total, status, etc.
+✅ **Timestamp.** When the event was raised.
 
 ❌ **Sensitive data** unless audit-required.
-❌ **Computed fields that subscribers can derive** — keep events lean.
-❌ **References to other aggregates' internals** — only their ids.
+❌ **Computed fields that subscribers can derive.** Keep events lean.
+❌ **References to other aggregates' internals.** Only their ids.
 
 ### What to put in integration events
 
-✅ **A globally unique event id** — for dedup at consumers.
-✅ **All data the consumer needs** — denormalise generously.
-✅ **A schema version field** — explicit versioning.
-✅ **A timestamp + correlation id** — for tracing across services.
+✅ **A globally unique event id.** For dedup at consumers.
+✅ **All data the consumer needs.** Denormalise generously.
+✅ **A schema version field.** Explicit versioning.
+✅ **A timestamp + correlation id.** For tracing across services.
 
-❌ **PII unless necessary and authorised** — encrypt or omit.
-❌ **References that require callbacks** — defeats the point of decoupling.
+❌ **PII unless necessary and authorised.** Encrypt or omit.
+❌ **References that require callbacks.** Defeats the point of decoupling.
 
 ### When ARE direct events from aggregates OK?
 
-Inside a single bounded context with one team owning everything — the line is blurry. You can have "domain events that are also integration events" in a small, tightly-coupled system.
+Inside a single bounded context with one team owning everything: the line is blurry. You can have "domain events that are also integration events" in a small, tightly-coupled system.
 
 The line becomes important when:
 
@@ -195,7 +195,7 @@ The line becomes important when:
 - **Schema evolution** is a concern (events stored / replayed).
 - **Subscribers run in different processes** (microservices, serverless).
 
-For a strict bounded context with one consumer team, the bridge is sometimes overkill. Be deliberate — don't add it cargo-cult.
+For a strict bounded context with one consumer team, the bridge is sometimes overkill. Be deliberate: don't add it cargo-cult.
 
 ### Connection to event sourcing
 
@@ -217,33 +217,37 @@ Integration events are still separate even in event-sourced systems. The bridge 
 
 ## Tradeoffs
 
-- **Two event types is a deliberate boundary** — protects internal evolution from external coupling.
-- **Skip the bridge in tightly-coupled monoliths** — overhead without benefit.
-- **Use outbox for the bridge** — safe handoff under failure.
-- **Denormalise integration events** — consumers shouldn't have to call back.
-- **Version integration events explicitly** — additive changes ideal; breaking changes are major versions.
+The bridge buys one thing: freedom to rename `Total` to `Amount` without breaking four other teams. Publishing a domain event straight to the bus turns your internal aggregate model into a public contract, and every refactor afterwards becomes a cross-team migration. The price is a translation class per event and two types where the naive design has one.
+
+That price is only worth paying when someone is on the other side. One team, one bounded context, one consumer, and the bridge is ceremony; publishing the domain event directly is the right call in a small system despite being the textbook anti-pattern. The line moves the moment a second team subscribes, or events start being persisted and replayed, because from then on the schema is something you negotiate rather than change.
+
+The two shapes differ for a reason that outlives the coupling argument. Domain events stay lean because in-process handlers can query whatever else they need. Integration events denormalise generously, carrying `CustomerEmail` and an item summary, because otherwise every consumer calls back into your service and the decoupled bus becomes a synchronous dependency with extra steps. A consumer that has to query you was never decoupled.
+
+The bridge needs the outbox or it is a liability. Publishing to the bus after committing the order leaves a window where the order exists and nobody was told, and retrying inside the handler does not close it, because the process can die mid-retry. Writing the integration event to an outbox table inside the order's own transaction makes the two atomic, and a relay publishes from there with retries. Without that, the bridge has only added a translation step to an unreliable handoff.
+
+Explicit versioning in the name, `Sales.OrderPlaced.v1`, costs nothing at design time and is the only thing that makes a breaking change survivable later. Additive fields need no bump, since old consumers ignore what they do not read. Anything else needs both versions live while subscribers migrate, which is possible only if the version was part of the contract from the beginning.
 
 ## Alternatives
 
-1. **MediatR `INotification`** — common in .NET for in-process domain events.
-2. **MassTransit** — full integration-event framework with outbox.
-3. **NServiceBus** — same space; richer features.
-4. **Wolverine** — message + outbox in one.
-5. **Direct publish without bridge** — fine for single-team, single-context systems.
+1. **MediatR `INotification`**: common in .NET for in-process domain events.
+2. **MassTransit.** Full integration-event framework with outbox.
+3. **NServiceBus.** Same space; richer features.
+4. **Wolverine.** Message + outbox in one.
+5. **Direct publish without bridge.** Fine for single-team, single-context systems.
 
 ## Follow-up Questions
 
 - An aggregate emits 3 domain events in one transaction. Two integration events should fire. How do you avoid sending duplicates if the bus call retries?
 - The integration event schema needs a new field. Is it backwards-compatible?
-- Domain handlers run synchronously after the aggregate operation. What if one fails — what happens to the others?
+- Domain handlers run synchronously after the aggregate operation. What if one fails: what happens to the others?
 - A consumer is offline for 30 minutes. The bus retains events. After it comes back, it processes 30 mins of backlog. What's the consumer's correctness guarantee?
 - How does this differ from event sourcing?
 
 ## Common Mistakes
 
-- **Publishing domain events directly to the bus** — couples internal to external.
-- **No outbox** — events lost on partial failure.
-- **Same event class for both** — can't evolve internal model independently.
-- **Tiny integration events that force callbacks** — defeats decoupling.
-- **No version field on integration events** — consumers break on schema change.
-- **PII in integration events** — leaks across service boundaries.
+- **Publishing domain events directly to the bus.** Couples internal to external.
+- **No outbox.** Events lost on partial failure.
+- **Same event class for both.** Can't evolve internal model independently.
+- **Tiny integration events that force callbacks.** Defeats decoupling.
+- **No version field on integration events.** Consumers break on schema change.
+- **PII in integration events.** Leaks across service boundaries.

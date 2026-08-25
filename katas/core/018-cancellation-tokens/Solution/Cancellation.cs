@@ -3,8 +3,8 @@ namespace Solution;
 public static class Cancellation
 {
     // Worker that respects cancellation. Two pickup styles:
-    // 1. ct.ThrowIfCancellationRequested() — explicit polling between phases.
-    // 2. Pass the token down to nested awaits — they throw OperationCanceledException.
+    // 1. ct.ThrowIfCancellationRequested(): explicit polling between phases.
+    // 2. Pass the token down to nested awaits: they throw OperationCanceledException.
     public static async Task<int> SlowSumAsync(int[] nums, CancellationToken ct)
     {
         int total = 0;
@@ -17,7 +17,7 @@ public static class Cancellation
         return total;
     }
 
-    // BAD — ignores the token. Kata test verifies this allows the work to complete.
+    // BAD: ignores the token. Kata test verifies this allows the work to complete.
     public static async Task<int> SlowSumAsyncIgnoringToken(int[] nums, CancellationToken ct)
     {
         int total = 0;
@@ -29,7 +29,7 @@ public static class Cancellation
         return total;
     }
 
-    // Linked token — combines a request-scoped ct with a timeout.
+    // Linked token: combines a request-scoped ct with a timeout.
     // Whichever fires first cancels both.
     public static async Task<int> WithTimeout(int[] nums, CancellationToken ct, TimeSpan timeout)
     {
@@ -39,7 +39,7 @@ public static class Cancellation
     }
 
     // Pattern for "one fails, cancel the rest" parallel work.
-    // Cancellation must fire on the first fault — not after WhenAll completes —
+    // Cancellation must fire on the first fault: not after WhenAll completes :
     // otherwise siblings have already finished by the time we'd notice. Attach a
     // synchronous OnlyOnFaulted continuation so cts.Cancel() fires immediately.
     public static async Task<int[]> ConcurrentMapWithMutualCancel(

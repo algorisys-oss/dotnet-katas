@@ -59,7 +59,7 @@ public class LruCacheTests
         var cache = new LruCache<string, int>(capacity: 2);
         cache.Put("a", 1);
         cache.Put("b", 2);
-        cache.Put("a", 99);          // update, not insert — no eviction
+        cache.Put("a", 99);          // update, not insert: no eviction
 
         Assert.Equal(2, cache.Count);
         Assert.True(cache.TryGet("a", out var av));

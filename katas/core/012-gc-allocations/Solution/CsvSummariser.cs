@@ -4,7 +4,7 @@ namespace Solution;
 
 public static class CsvSummariser
 {
-    // Broken — every call allocates:
+    // Broken: every call allocates:
     //  - lines: string[N] of N (LOH if N > ~10,600 on 64-bit because string[] header + 8*N bytes)
     //  - per row: string.Split returns string[] of column count
     //  - new substring per parse
@@ -21,7 +21,7 @@ public static class CsvSummariser
         return total;
     }
 
-    // Fast — zero allocations per row, no LOH risk:
+    // Fast: zero allocations per row, no LOH risk:
     //  - line splitter walks the source as ReadOnlySpan<char>
     //  - column extraction is a slice, not a copy
     //  - int.Parse(ReadOnlySpan<char>) doesn't allocate
@@ -54,7 +54,7 @@ public static class CsvSummariser
         return total;
     }
 
-    // Pooled — for transformations that genuinely need a buffer (not just summing).
+    // Pooled: for transformations that genuinely need a buffer (not just summing).
     // ArrayPool<T>.Shared rents from a per-thread pool; arrays >= 1MB go to a global pool.
     public static int CountLinesUsingPool(string csv)
     {

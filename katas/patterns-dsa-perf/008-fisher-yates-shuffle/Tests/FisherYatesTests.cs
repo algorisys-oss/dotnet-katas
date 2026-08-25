@@ -41,7 +41,7 @@ public class FisherYatesTests
     {
         // For n=4 there are 4! = 24 permutations.
         // Run 24,000 trials → each permutation should appear about 1000 times.
-        // We assert each appears between 700 and 1300 — wide enough to avoid flakiness.
+        // We assert each appears between 700 and 1300: wide enough to avoid flakiness.
         var counts = new Dictionary<string, int>();
         var rng = new Random(7);
         for (int t = 0; t < 24_000; t++)

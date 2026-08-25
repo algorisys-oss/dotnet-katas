@@ -1,6 +1,6 @@
 ---
 id: web-api/016-httpclient-resilience-polly
-title: "HttpClient + IHttpClientFactory — typed clients with retry, circuit breaker, timeout"
+title: "HttpClient + IHttpClientFactory: typed clients with retry, circuit breaker, timeout"
 topic: web-api
 subtopic: integration
 difficulty: mid
@@ -26,7 +26,7 @@ Then explain why `new HttpClient()` per request is wrong, and what the standard 
 
 - Is the downstream owned by us (we control its SLO) or third-party (must accept its limits)?
 - Are calls idempotent? Affects whether retry is safe.
-- What's the per-call deadline — sub-second or seconds?
+- What's the per-call deadline: sub-second or seconds?
 - Is per-customer throttling needed, or fleet-wide?
 
 ## Solution
@@ -76,11 +76,11 @@ services.AddHttpClient<WeatherClient>(c =>
 
 Creating a new one per request:
 
-- **Exhausts socket ports** under load — each instance opens its own connections; closed sockets sit in TIME_WAIT for ~2 minutes.
-- **Loses DNS pinning** — if the downstream's IP changes, you don't pick up the change for ages.
-- **Wastes TLS handshakes** — every call pays the cost.
+- **Exhausts socket ports** under load: each instance opens its own connections; closed sockets sit in TIME_WAIT for ~2 minutes.
+- **Loses DNS pinning.** If the downstream's IP changes, you don't pick up the change for ages.
+- **Wastes TLS handshakes.** Every call pays the cost.
 
-The "fix everywhere" was once "make HttpClient a singleton". That has its own problem — DNS changes are pinned forever. The right answer is `IHttpClientFactory`:
+The "fix everywhere" was once "make HttpClient a singleton". That has its own problem: DNS changes are pinned forever. The right answer is `IHttpClientFactory`:
 
 ```csharp
 services.AddHttpClient<WeatherClient>(...);
@@ -91,18 +91,18 @@ services.AddHttpClient<WeatherClient>(...);
 ### Three flavours of HttpClient registration
 
 ```csharp
-// 1. Named — string identifier; resolve via IHttpClientFactory.CreateClient("name").
+// 1. Named: string identifier; resolve via IHttpClientFactory.CreateClient("name").
 services.AddHttpClient("weather", c => c.BaseAddress = new Uri(...));
 
-// 2. Typed — strongly-typed wrapper class. The kata's pattern.
+// 2. Typed: strongly-typed wrapper class. The kata's pattern.
 services.AddHttpClient<WeatherClient>(c => c.BaseAddress = new Uri(...));
 
-// 3. Fluent (uncommon) — direct lambdas without a wrapper class.
+// 3. Fluent (uncommon): direct lambdas without a wrapper class.
 ```
 
 **Typed clients** are the modern idiom. The factory injects an `HttpClient` configured for that downstream into your typed client's constructor. The typed client gives a domain-shaped surface (`GetForecastAsync(city)`) instead of leaking `HttpClient` into business code.
 
-### The resilience pipeline — what each piece does
+### The resilience pipeline: what each piece does
 
 ```text
 [ Caller ] → ┌──────────────┐
@@ -175,7 +175,7 @@ TotalRequestTimeout = 15s        ← max for the whole pipeline
        └─ AttemptTimeout = 3s    ← max per attempt
 ```
 
-If retries take 3s + 3s + 3s = 9s with 200ms backoff, total is ~9.6s — well within 15s. If a single attempt hangs at the network level for 30s, AttemptTimeout cuts it at 3s and a retry kicks in.
+If retries take 3s + 3s + 3s = 9s with 200ms backoff, total is ~9.6s: well within 15s. If a single attempt hangs at the network level for 30s, AttemptTimeout cuts it at 3s and a retry kicks in.
 
 Without per-attempt timeout, a single hung request can consume the entire budget and starve retries.
 
@@ -187,7 +187,7 @@ Exponential:   delay × 2^attempt = 200ms, 400ms, 800ms, 1.6s
 + Jitter: random ±50% of the above
 ```
 
-**Jitter** breaks the synchronisation problem — without jitter, 1000 clients all retry at the same instant after the first failure. With jitter, retries spread across a window, smoothing load.
+**Jitter** breaks the synchronisation problem: without jitter, 1000 clients all retry at the same instant after the first failure. With jitter, retries spread across a window, smoothing load.
 
 Default for the standard handler: exponential with jitter. Reasonable for most cases.
 
@@ -211,14 +211,14 @@ services.AddHttpClient<WeatherClient>(c => ...)
     .Configure<HttpStandardResilienceOptions>(builder.Configuration.GetSection("WeatherClient"));
 ```
 
-Tuning resilience without redeploying — flatten by config key.
+Tuning resilience without redeploying: flatten by config key.
 
 ### Telemetry
 
 The standard handler emits OpenTelemetry traces and metrics:
 
-- `Polly.Retry.attempts` — counter per retry.
-- `Polly.CircuitBreaker.state` — gauge for breaker state changes.
+- `Polly.Retry.attempts`: counter per retry.
+- `Polly.CircuitBreaker.state`: gauge for breaker state changes.
 - HTTP request duration, status, and exception details.
 
 These show up in Application Insights / Datadog / Grafana automatically when OpenTelemetry is wired.
@@ -234,18 +234,22 @@ These show up in Application Insights / Datadog / Grafana automatically when Ope
 
 ## Tradeoffs
 
-- **`AddStandardResilienceHandler`** gives sane defaults; tune the options.
-- **Manual Polly v8 pipeline** for finer control (e.g., custom predicates).
-- **Skip resilience for internal-only calls** to fast services on local network — overhead may exceed benefit.
-- **Mandatory for external integrations** — third-party APIs flake.
-- **Telemetry over silence** — log retries and breaker state changes.
+`IHttpClientFactory` is not a style preference, because both alternatives are broken in a specific way. A new `HttpClient` per request opens its own connection pool and leaves sockets in TIME_WAIT for roughly two minutes, which exhausts ports under load. A singleton fixes that and pins DNS forever, so a downstream IP change goes unnoticed until restart. The factory rotates handlers every two minutes and is the only option that gets both.
+
+Retry without a circuit breaker makes outages worse, and this is the sentence to say out loud in an interview. Three retries against a struggling downstream is four times the load at precisely the wrong moment. The breaker converts retry from an amplifier into a mitigation: once the failure ratio crosses the threshold it stops sending anything for the break duration and the downstream gets room to recover. Jitter does the same job across clients. Without it a thousand callers that failed together retry in the same instant, and the recovery attempt is itself a thundering herd. Ship retry with both, or ship neither.
+
+The two timeouts do different jobs and you need both. `AttemptTimeout` at 3 s cuts a single hung connection so a retry can happen at all; without it one stalled attempt eats the whole budget and no retry ever runs. `TotalRequestTimeout` at 15 s caps everything including backoff, so the caller's own deadline stays meaningful. Three attempts at 3 s plus jittered backoff lands near 9.6 s, comfortably inside 15.
+
+Retry safety is a property of the operation, not of the client. The handler retries 5xx, 408, and connection failures, and deliberately not 4xx, because a 401 will still be a 401. That default is right for GET and dangerous for a POST that creates an order, where retrying a request that actually succeeded produces a duplicate. Non-idempotent calls need retry disabled or an idempotency key.
+
+The one place to skip the pipeline is a fast internal service on the local network, where the added tail latency outweighs a flake rate near zero. Anything crossing an organisational boundary flakes eventually.
 
 ## Alternatives
 
-1. **Manual Polly v8 `ResiliencePipelineBuilder`** — full control, more code.
-2. **Polly v7 `IAsyncPolicy<HttpResponseMessage>`** — older API, in maintenance mode.
-3. **API gateway / service mesh** — handle resilience at the edge (Envoy, Istio); apps stay simple.
-4. **gRPC retry policies** — service-mesh-aware, declared in `.proto`.
+1. **Manual Polly v8 `ResiliencePipelineBuilder`**: full control, more code.
+2. **Polly v7 `IAsyncPolicy<HttpResponseMessage>`**: older API, in maintenance mode.
+3. **API gateway / service mesh.** Handle resilience at the edge (Envoy, Istio); apps stay simple.
+4. **gRPC retry policies.** Service-mesh-aware, declared in `.proto`.
 
 ## Follow-up Questions
 
@@ -257,9 +261,9 @@ These show up in Application Insights / Datadog / Grafana automatically when Ope
 
 ## Common Mistakes
 
-- **`new HttpClient()` outside DI** — sockets exhaust under load.
-- **Retry on 4xx** — won't help; retries waste budget.
-- **No per-attempt timeout** — single hung call consumes the total budget.
-- **Same retry policy for all calls** — read-heavy retries OK; write-heavy retries dangerous without idempotency.
-- **Breaker without observability** — silent outages.
-- **Pipeline ordering** — Retry outside Breaker means each retry counts toward the breaker's failure quota; usually wrong.
+- **`new HttpClient()` outside DI.** Sockets exhaust under load.
+- **Retry on 4xx.** Won't help; retries waste budget.
+- **No per-attempt timeout.** Single hung call consumes the total budget.
+- **Same retry policy for all calls.** Read-heavy retries OK; write-heavy retries dangerous without idempotency.
+- **Breaker without observability.** Silent outages.
+- **Pipeline ordering.** Retry outside Breaker means each retry counts toward the breaker's failure quota; usually wrong.

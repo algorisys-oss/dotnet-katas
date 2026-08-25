@@ -1,6 +1,6 @@
 ---
 id: patterns-dsa-perf/017-find-pair-with-sum
-title: "Find a pair of numbers summing to a target — and explain when two-pointer beats hash"
+title: "Find a pair of numbers summing to a target, and explain when two-pointer beats hash"
 topic: patterns-dsa-perf
 subtopic: arrays
 difficulty: junior
@@ -21,8 +21,8 @@ Given an `int[]` and a target sum, find any pair of distinct positions whose val
 
 Two solutions to compare:
 
-1. **Hash set** — O(n) time, O(n) space, works on unsorted input.
-2. **Two-pointer** — O(n log n) total when sort is needed, O(1) extra space, requires sorted input.
+1. **Hash set.** O(n) time, O(n) space, works on unsorted input.
+2. **Two-pointer.** O(n log n) total when sort is needed, O(1) extra space, requires sorted input.
 
 Implement both. Then extend to "find *all* unique pairs".
 
@@ -85,7 +85,7 @@ target = 10, sorted = [1, 3, 5, 7, 8]
   lo=1 hi=3: 3+7=10   → MATCH → return (3, 7)
 ```
 
-Why does it work? At each step, you've ruled out one element's potential pairings. If `arr[lo] + arr[hi] < target`, `arr[lo]` paired with anything `≤ arr[hi]` will also be too small — so `arr[lo]` cannot be in the answer. Move on. Symmetric argument for the upper end.
+Why does it work? At each step, you've ruled out one element's potential pairings. If `arr[lo] + arr[hi] < target`, `arr[lo]` paired with anything `≤ arr[hi]` will also be too small, so `arr[lo]` cannot be in the answer. Move on. Symmetric argument for the upper end.
 
 The two-pointer technique is O(n) on its own, but if the input arrives unsorted, the total cost is O(n log n) (for sort) + O(n) (for the walk) = O(n log n). The trade is "more time, less space" relative to hash.
 
@@ -119,28 +119,28 @@ The `seen` set prevents emitting `(a, b)` then `(b, a)`. The `n == c` branch ens
 
 - **Hash version is simplest** for unsorted input. O(n) time, O(n) space.
 - **Two-pointer** wins when the input is already sorted or when memory is constrained. O(1) extra space.
-- **Find-all-pairs** semantics need careful definition — "all index pairs" vs "all value pairs" change the answer.
+- **Find-all-pairs** semantics need careful definition: "all index pairs" vs "all value pairs" change the answer.
 - **`HashSet<int>` is fast for primitives.** For complex types, hash computation cost can dominate; consider sort + two-pointer instead.
 
 ## Alternatives
 
-1. **Brute force O(n²)** — double loop. Trivial; useful as test oracle. Unusable beyond ~10⁴ elements.
-2. **Sort + binary search** — for each `nums[i]`, binary-search for `target - nums[i]`. O(n log n) overall, O(1) extra space (if sort is in-place). Two-pointer is simpler and same big-O.
-3. **Range-restricted bitmap** — when values fit in a small range (e.g., 0..255 for byte data), use a bool array instead of HashSet. O(n) time, O(range) space.
-4. **Streaming with bloom filter** — for inputs that don't fit in memory; allows false positives, then verifies on a second pass.
+1. **Brute force O(n²)**: double loop. Trivial; useful as test oracle. Unusable beyond ~10⁴ elements.
+2. **Sort + binary search.** For each `nums[i]`, binary-search for `target - nums[i]`. O(n log n) overall, O(1) extra space (if sort is in-place). Two-pointer is simpler and same big-O.
+3. **Range-restricted bitmap.** When values fit in a small range (e.g., 0..255 for byte data), use a bool array instead of HashSet. O(n) time, O(range) space.
+4. **Streaming with bloom filter.** For inputs that don't fit in memory; allows false positives, then verifies on a second pass.
 
 ## Follow-up Questions
 
-- "Three-sum" — find three numbers summing to a target. Sort + two-pointer with an outer loop. O(n²).
-- "Closest pair sum to target" — return the pair whose sum is closest. Two-pointer adaptation.
-- For a sorted input where you want the pair with *minimum positive difference*, two-pointer? (No — that's a different problem, single-pointer walk.)
+- "Three-sum": find three numbers summing to a target. Sort + two-pointer with an outer loop. O(n²).
+- "Closest pair sum to target": return the pair whose sum is closest. Two-pointer adaptation.
+- For a sorted input where you want the pair with *minimum positive difference*, two-pointer? (No, that's a different problem, single-pointer walk.)
 - How does this generalise to `Subset Sum` (any-size subset summing to target)? Why does it become NP-hard?
 - For floating-point values, what changes? (Equality is unsafe; use tolerance.)
 
 ## Common Mistakes
 
-- Using `HashSet<int>` and adding the value before checking — `[5]` with target `10` returns `(5, 5)` incorrectly.
-- Two-pointer on unsorted input — fails silently.
+- Using `HashSet<int>` and adding the value before checking: `[5]` with target `10` returns `(5, 5)` incorrectly.
+- Two-pointer on unsorted input: fails silently.
 - Returning indices when the spec asks for values, or vice versa.
-- "All pairs" forgetting to dedupe — returns `(a, b)` and `(b, a)` separately.
-- "Self-pair" in all-pairs — `(x, x)` emitted even when `x` appears only once.
+- "All pairs" forgetting to dedupe: returns `(a, b)` and `(b, a)` separately.
+- "Self-pair" in all-pairs: `(x, x)` emitted even when `x` appears only once.

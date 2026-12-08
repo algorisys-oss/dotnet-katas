@@ -77,8 +77,6 @@ dotnet-katas/
 │   ├── web-api/            ASP.NET Core middleware, DI, auth, caching, errors, rate-limit
 │   ├── data/               EF Core change tracking, transactions, migrations, Dapper
 │   └── patterns-dsa-perf/  patterns, DSA, concurrency, perf
-├── scripts/
-│   └── publish-oss.sh      OSS sync (strips CLAUDE.md, scripts/, todo.md)
 ├── global.json             pins .NET 9 SDK
 ├── Directory.Build.props   shared csproj settings
 ├── dotnet-katas.sln
@@ -159,15 +157,6 @@ mkdir -p "$KATA_DIR/Solution" "$KATA_DIR/Tests"
 # Write README.md with YAML frontmatter + Problem / Clarifying Questions /
 #   Solution / Walkthrough / Tradeoffs / Alternatives / Follow-up Questions /
 #   Common Mistakes
-```
-
-## OSS publishing
-
-`scripts/publish-oss.sh` mirrors a clean copy of the repo to a public OSS remote, stripping LLM-context files (`CLAUDE.md`, `.claude/`), internal scripts, and planning notes. See `.ossignore` for the full strip list.
-
-```bash
-./scripts/publish-oss.sh           # dry run
-./scripts/publish-oss.sh --push    # actually push
 ```
 
 ## License
